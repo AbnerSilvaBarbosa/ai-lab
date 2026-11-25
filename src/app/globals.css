@@ -1,26 +1,262 @@
-@import "tailwindcss";
+/* O ui-sdk injeta uma camada "ui-sdk" na página; declarada primeiro, ela perde para tudo daqui. */
+@layer ui-sdk;
 
+/* Untitled UI: Tailwind v4 + tokens (src/styles/theme.css). Modo escuro = classe .dark-mode no <html>. */
+@import "../styles/globals.css";
+
+:root { color-scheme: light; }
+.dark-mode { color-scheme: dark; }
+
+/* ------------------------------------------------------------------ ui-sdk (estrutura mínima)
+   NÃO importamos o @ui-sdk/core/web.css: ele traz estilos globais (sublinha todo <a>, pinta <code>,
+   segue o tema do sistema) que brigam com o Untitled UI. O visual dos controles vem das classes;
+   aqui fica só o que o comportamento do ui-sdk precisa para funcionar. */
+[data-slot][hidden]:not([hidden="until-found"]) { display: none; }
+[data-slot="visually-hidden"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* O ui-sdk calcula a posição do item marcado e expõe em variáveis CSS. */
+[data-slot="segmented-control-indicator"] {
+  position: absolute;
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+}
+[data-slot="select-content"] {
+  margin: 0;
+  max-height: var(--available-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+/* ------------------------------------------------------------------ Movimento (skills do Emil Kowalski)
+   Curvas fortes no lugar das embutidas; UI abaixo de 300ms. Nada de ease-in em UI. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  /* altura reservada para o header flutuante: o conteúdo rola POR BAIXO do vidro */
+  --header-h: 80px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+/* ------------------------------------------------------------------ Liquid glass
+   Regras (skill liquid-glass + apple-design):
+   1. Vidro só na camada de navegação/controles. Conteúdo (gráficos, tabelas, KPIs) usa `surface`.
+   2. Vidro não fica sobre vidro: dentro de vidro, use `surface-inset` (cor sólida).
+   3. Superfície maior = material mais "grosso" (mais blur, sombra mais funda).
+   4. Brilho especular: a borda de cima pega luz; um degradê sutil sugere curvatura.
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+   glass-strong: header, painel de controles, chat, composer, popups
+   glass:        chips e cartões de navegação soltos sobre o fundo
+   surface:      conteúdo (cartões de dados)
+   surface-inset: blocos dentro de outra superfície */
+
+@utility glass {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.12) 38%, rgb(255 255 255 / 0) 60%),
+    rgb(255 255 255 / 0.42);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgb(255 255 255 / 0.62);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -1px 1px rgb(255 255 255 / 0.25),
+    0 1px 2px rgb(16 24 40 / 0.05),
+    0 10px 28px -10px rgb(16 24 40 / 0.16);
+  &:where(.dark-mode, .dark-mode *) {
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.02) 40%, rgb(255 255 255 / 0) 60%),
+      rgb(28 28 38 / 0.42);
+    border-color: rgb(255 255 255 / 0.1);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 10px 28px -10px rgb(0 0 0 / 0.6);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility glass-strong {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.15) 30%, rgb(255 255 255 / 0) 55%),
+    rgb(255 255 255 / 0.55);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 1),
+    inset 0 -1px 1px rgb(255 255 255 / 0.3),
+    0 1px 3px rgb(16 24 40 / 0.06),
+    0 24px 56px -20px rgb(16 24 40 / 0.24);
+  &:where(.dark-mode, .dark-mode *) {
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02) 35%, rgb(255 255 255 / 0) 55%),
+      rgb(22 22 31 / 0.6);
+    border-color: rgb(255 255 255 / 0.11);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      0 24px 56px -20px rgb(0 0 0 / 0.7);
+  }
 }
+
+@utility surface {
+  background: rgb(255 255 255 / 0.9);
+  border: 1px solid var(--color-border-secondary);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 4px 12px -4px rgb(16 24 40 / 0.06);
+  &:where(.dark-mode, .dark-mode *) {
+    background: rgb(20 20 28 / 0.92);
+    box-shadow: 0 4px 16px -6px rgb(0 0 0 / 0.5);
+  }
+}
+
+@utility surface-inset {
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-secondary);
+}
+
+/* Acessibilidade (prefers-reduced-transparency / prefers-contrast): vidro vira superfície sólida. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass, .glass-strong {
+    background: var(--color-bg-primary) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border-color: var(--color-border-primary) !important;
+  }
+}
+
+/* ------------------------------------------------------------------ Animações
+   Cada uma tem propósito nomeado e variante gentil em prefers-reduced-motion. */
+
+/* Feedback: botões e cartões clicáveis afundam no clique (100+ por sessão → sutil e rápido) */
+.pressable {
+  transition: transform 160ms var(--ease-out);
+}
+.pressable:active {
+  transform: scale(0.97);
+}
+
+/* Prevenir mudança brusca: conteúdo gerado pela IA "materializa" (blur + escala + opacidade juntos) */
+@keyframes materialize {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); filter: blur(6px); }
+}
+.animate-materialize {
+  animation: materialize 320ms var(--ease-out) both;
+}
+
+/* Mensagens novas sobem um pouco ao entrar */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+.animate-rise {
+  animation: rise 240ms var(--ease-out) both;
+}
+
+/* Entrada em grupo (telas vistas de vez em quando): atrasos não uniformes, nunca bloqueia clique */
+.stagger > * {
+  animation: rise 300ms var(--ease-out) both;
+}
+.stagger > :nth-child(2) { animation-delay: 50ms; }
+.stagger > :nth-child(3) { animation-delay: 90ms; }
+.stagger > :nth-child(4) { animation-delay: 120ms; }
+.stagger > :nth-child(5) { animation-delay: 145ms; }
+.stagger > :nth-child(n + 6) { animation-delay: 165ms; }
+
+/* Indicação de estado: o controle que o AGENTE mudou acende por um instante */
+@keyframes agent-flash {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.agent-flash {
+  pointer-events: none;
+  position: absolute;
+  inset: -4px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px var(--color-brand-500), 0 0 18px 2px rgb(127 86 217 / 0.35);
+  animation: agent-flash 1100ms var(--ease-out) both;
+}
+
+/* Troca de tema: crossfade via View Transitions (evita salto brusco de brilho) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: var(--ease-out);
+}
+
+/* Popups do ui-sdk saem do controle que os abriu */
+[data-slot="select-content"] {
+  transform-origin: var(--transform-origin, top);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), filter 180ms var(--ease-out);
+}
+[data-slot="select-content"][data-starting-style],
+[data-slot="select-content"][data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+  filter: blur(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Menos e mais gentil, não zero: some o movimento, fica o fade */
+  .pressable:active { transform: none; }
+  .animate-materialize, .animate-rise, .stagger > * { animation-name: fade; }
+  .agent-flash { animation-duration: 1600ms; }
+  [data-slot="select-content"][data-starting-style],
+  [data-slot="select-content"][data-ending-style] { transform: none; filter: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+/* ------------------------------------------------------------------ Fundo
+   As manchas de cor dão algo para o vidro desfocar. */
+body {
+  background: #f4f4f8;
+  color: var(--color-text-primary);
+}
+.dark-mode body {
+  background: #09090f;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: -10%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 42% at 12% 8%, rgb(158 119 237 / 0.34), transparent 70%),
+    radial-gradient(34% 40% at 88% 14%, rgb(56 189 248 / 0.26), transparent 70%),
+    radial-gradient(40% 44% at 78% 92%, rgb(244 114 182 / 0.22), transparent 70%),
+    radial-gradient(36% 40% at 18% 88%, rgb(52 211 153 / 0.16), transparent 70%);
+}
+.dark-mode body::before {
+  background:
+    radial-gradient(38% 42% at 12% 8%, rgb(127 86 217 / 0.32), transparent 70%),
+    radial-gradient(34% 40% at 88% 14%, rgb(14 165 233 / 0.18), transparent 70%),
+    radial-gradient(40% 44% at 78% 92%, rgb(219 39 119 / 0.16), transparent 70%),
+    radial-gradient(36% 40% at 18% 88%, rgb(16 185 129 / 0.09), transparent 70%);
+}
+
+/* ------------------------------------------------------------------ Markdown das respostas */
+.prose-chat { color: var(--color-text-secondary); }
+.prose-chat p { margin: 0.45em 0; }
+.prose-chat ul, .prose-chat ol { margin: 0.45em 0; padding-left: 1.25em; }
+.prose-chat ul { list-style: disc; }
+.prose-chat ol { list-style: decimal; }
+.prose-chat li { margin: 0.15em 0; }
+.prose-chat strong { font-weight: 600; color: var(--color-text-primary); }
+.prose-chat code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: rgb(127 86 217 / 0.1);
+  color: var(--color-text-brand-secondary);
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+}
+.prose-chat table { font-size: 0.85em; border-collapse: collapse; margin: 0.6em 0; }
+.prose-chat th { text-align: left; font-weight: 600; color: var(--color-text-primary); }
+.prose-chat th, .prose-chat td { border-bottom: 1px solid var(--color-border-secondary); padding: 0.35em 0.75em 0.35em 0; }

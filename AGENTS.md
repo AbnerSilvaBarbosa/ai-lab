@@ -7,3 +7,12 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## ui-sdk
+
+Before using ui-sdk, read node_modules/@ui-sdk/react/docs/llms.txt. To build a new component, also search node_modules/@ui-sdk/react/docs/core.md by heading, and read rendering.md next to it. Agent bridge docs: node_modules/@ui-sdk/react/docs/agents.md.
+
+## AI Lab conventions
+
+- `src/core` must not import any AI framework (ai, langchain, ...). Framework code lives in `src/engines/<id>`.
+- Every engine returns the AI SDK UI Message Stream protocol so both fronts (/assistant-ui, /ui-sdk) keep working.
