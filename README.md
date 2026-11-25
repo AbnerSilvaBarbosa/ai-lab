@@ -3,6 +3,10 @@
 Bancada para testar frameworks de IA lado a lado: **geração de interface no front** e **bibliotecas de agente no backend**.
 Todos os experimentos usam a mesma base (ClickHouse com dados fictícios da "Escola Online") e o mesmo provedor (OpenRouter, modelos gratuitos).
 
+![Demonstração do AI Lab: no assistant-ui o chat gera um gráfico da receita; no ui-sdk o agente ajusta os controles do painel](docs/demo.gif)
+
+Na demonstração: a home, o **assistant-ui** respondendo "Como evoluiu a receita mês a mês?" com gráfico e KPIs gerados pela IA, e o **ui-sdk** com o agente mudando métrica, agrupamento, tipo de gráfico e tabela do painel a partir de um pedido em texto. As esperas pelo modelo gratuito aparecem aceleradas 8×. Versão em vídeo, com mais qualidade: [docs/demo.mp4](docs/demo.mp4).
+
 ## Rodando
 
 ```bash
