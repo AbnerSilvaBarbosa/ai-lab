@@ -342,6 +342,31 @@
   .obs-live { animation: none; }
 }
 
+/* ------------------------------------------------------------------ Decisões
+   Quadradinho que chega "estala" (escala 0,6 -> 1, 220ms ease-out); o que está decidindo pulsa.
+   Errado leva hachura além da cor (dá para ler sem distinguir verde de vermelho). */
+.dec-pop { animation: dec-pop 220ms var(--ease-out) both; }
+@keyframes dec-pop {
+  from { transform: scale(0.6); opacity: 0.4; }
+}
+.dec-running { animation: dec-pulse 900ms ease-in-out infinite; }
+@keyframes dec-pulse {
+  50% { opacity: 0.45; }
+}
+.dec-hatch {
+  background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.55) 0 1.5px, transparent 1.5px 4px);
+}
+.dec-skip {
+  background-image: repeating-linear-gradient(135deg, var(--color-border-secondary) 0 1px, transparent 1px 5px);
+}
+.dec-bar { transition: width 380ms var(--ease-out); }
+.dec-progress { transition: width 200ms linear; }
+@media (prefers-reduced-motion: reduce) {
+  .dec-pop { animation: none; }
+  .dec-running { animation: none; outline: 2px solid var(--color-brand-500); outline-offset: -2px; }
+  .dec-bar, .dec-progress { transition: none; }
+}
+
 /* ------------------------------------------------------------------ Fundo
    As manchas de cor dão algo para o vidro desfocar. */
 body {

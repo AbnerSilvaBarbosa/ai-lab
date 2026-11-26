@@ -14,13 +14,17 @@ docker compose up -d          # ClickHouse + seed (~5,6 milhões de linhas, ~30 
 cp .env.example .env.local    # e preencha OPENROUTER_API_KEY
 npm install
 npm run dev                   # http://localhost:3000
+
+# opcional, para /decisoes (precisa de uv: https://docs.astral.sh/uv/)
+npm run laya                  # Laya em http://127.0.0.1:8010 (baixa ~1,3 GB na 1ª vez)
+npm run kev                   # Kev 0.8B em http://127.0.0.1:8009 (clona o repo e baixa ~2 GB na 1ª vez)
 ```
 
 ClickHouse Play (SQL no navegador): http://localhost:8123/play (usuário `ai_reader` / senha `ai_reader`).
 Para recriar a base do zero: `docker compose down -v && docker compose up -d`.
 
-> Já tinha o ClickHouse rodando antes da observabilidade e dos prompts? Crie as tabelas novas sem apagar nada:
-> `for f in clickhouse/init/0{4,5}-*.sql; do docker exec -i ai-lab-clickhouse clickhouse-client --user admin --password admin --multiquery < $f; done`
+> Já tinha o ClickHouse rodando antes da observabilidade, dos prompts e das decisões? Crie as tabelas novas sem apagar nada:
+> `for f in clickhouse/init/0{4,5,6}-*.sql; do docker exec -i ai-lab-clickhouse clickhouse-client --user admin --password admin --multiquery < $f; done`
 
 ## Experimentos de front
 
@@ -110,6 +114,29 @@ Na tela de prompts, o bloco "Onde o prompt mora" troca o registro, do mesmo jeit
 | Braintrust | nuvem | `BRAINTRUST_API_KEY` no `.env.local` | versões são ids de transação (viram 1, 2, 3 aqui). Environments ("production") só existem no plano Pro: no grátis, o ponteiro de produção fica no nosso ClickHouse. Com `BRAINTRUST_ENVIRONMENTS=1` passa a usar o recurso nativo |
 
 O Langfuse local usa cerca de 2 a 3 GB de RAM e não expõe portas de banco (o ClickHouse do lab já usa 8123/9000). Para parar: `docker compose -f langfuse/docker-compose.yml down` (acrescente `-v` para apagar os dados).
+
+## Modelos de decisão (`/decisoes`)
+
+![Decisões: Laya e Kev decidem 24 mensagens em poucos segundos enquanto o LLM leva mais de 40 s para 6; depois o placar e as probabilidades de cada motor numa mensagem](docs/clips/decisoes.gif)
+
+No clipe: os quatro motores, uma corrida com 24 mensagens (Laya e Kev em velocidade real; a espera pelo LLM aparece acelerada 8×), o placar e o detalhe de uma mensagem, com a probabilidade que cada motor deu a cada opção. Vídeo com mais qualidade: [docs/clips/decisoes.mp4](docs/clips/decisoes.mp4).
+
+Um **modelo de decisão** ("System One") não escreve texto. Ele recebe um estado (a mensagem) e perguntas fechadas, e devolve a probabilidade de cada resposta de uma vez. É a categoria que o [Jev](https://docs.typesafe.ai) da TypeSafe criou. A tela compara:
+
+| Motor | Onde roda | Como sobe | Observação |
+|---|---|---|---|
+| [Laya](https://github.com/NandhaKishorM/laya) | local | `npm run laya` | Apache-2.0. Encoder multilíngue (mmBERT); português vai para o checkpoint multilíngue |
+| [Kev 0.8B](https://github.com/jaredpalmer/kev) | local | `npm run kev` | Apache-2.0. Qwen3.5-0.8B com adaptador no estilo do Jev; MLX no Mac. `KEV_RUN=jaredpalmer/kev-4b` para o maior (pede 32 GB) |
+| Jev | nuvem | `JEV_API_KEY` no `.env.local` | Fechado. Implementado e desligado sem chave. O OpenCode tem o `jev-1.13-free` (veja o `.env.example`) |
+| LLM | nuvem | já configurado | O modelo do topo respondendo as mesmas perguntas com `Output.object` do AI SDK |
+
+- **O conjunto:** 48 mensagens fictícias de alunos da Escola Online, escritas à mão, com gabarito (`src/core/decisions/triage.ts`). Algumas são ambíguas de propósito. As 4 perguntas: setor (`choice`), urgência (`score`), quer sair? (`noul`, sim/não) e sentimento (`choice`).
+- **Corrida:** as mesmas mensagens em todos os motores ao mesmo tempo. Cada quadradinho é uma mensagem, e as 4 partes dele são as 4 perguntas: verde acertou, vermelho hachurado errou, anel âmbar iria para revisão. Antes da largada cada motor local recebe uma chamada de aquecimento, que fica fora da conta. O LLM grátis decide só as primeiras (6 por padrão), porque leva ~10 a 20 s por mensagem e tem limite por minuto.
+- **Placar:** acerto (geral e por pergunta), Brier (erro das probabilidades: menor é melhor), p50/p95, decisões por segundo, quanto iria para revisão e o acerto só no que seria automático.
+- **Revisão:** abaixo de 60% de confiança a resposta vai para uma pessoa (regra do lab, igual para todos). É o que mostra o valor da probabilidade: o Kev acerta pouco no geral, mas bem mais no que decidiria sozinho.
+- **Detalhe:** clique num quadradinho (ou use "Uma mensagem") para ver as barras de cada opção, o gabarito, o tempo e os tokens de cada motor.
+- **Como funciona:** Laya, Kev e Jev falam o mesmo protocolo (`POST /v1/systemone`), então um cliente só serve para os três (`src/core/decisions/systemone.ts`); muda a URL. O AI SDK tem o `experimental_decide` com o provider `@ai-sdk/typesafe-ai`, mas aqui o protocolo é chamado direto para não perder os campos extras de cada motor. Cada decisão vai para `ai_obs.decisions` (uma linha por pergunta, com o gabarito), para comparar por SQL depois.
+- **Na primeira corrida (24 mensagens, Mac M5):** Laya ~110 ms por decisão e 59% de acerto; Kev ~200 ms e 69% (89% no que decidiria sozinho); LLM grátis ~12 s e 92 a 96%. A Laya foi mais de 100× mais rápida que o LLM. Sem treino nos nossos dados os modelos abertos erram mais que o LLM; o próximo passo natural é o fine-tune com o gabarito (os dois projetos têm receita para isso).
 
 ## Modelos (gratuitos)
 

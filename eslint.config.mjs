@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Modelos de decisão locais (Kev clonado, venvs) e dependências das skills.
+    ".decision-models/**",
+    ".claude/**/node_modules/**",
   ]),
 ]);
 

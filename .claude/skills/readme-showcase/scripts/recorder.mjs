@@ -97,7 +97,8 @@ export async function startRecording({
             const step = (n) => {
               const p = Math.min(1, (n - start) / ms);
               el.scrollTop = from + (to - from) * ease(p);
-              p < 1 ? requestAnimationFrame(step) : res();
+              if (p < 1) requestAnimationFrame(step);
+              else res();
             };
             requestAnimationFrame(step);
           }),

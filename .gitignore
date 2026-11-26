@@ -42,3 +42,6 @@ next-env.d.ts
 
 !.env.example
 .devtools
+
+# modelos de decisão locais (Kev, venvs, pesos)
+/.decision-models

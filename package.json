@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "devtools": "devtools"
+    "devtools": "devtools",
+    "laya": "LAYA_HOST=127.0.0.1 LAYA_PORT=8010 LAYA_MODELS=multilingual LAYA_DEFAULT_MODEL=multilingual LAYA_PRELOAD=1 uvx --python 3.12 --from 'laya[serve]' laya-serve",
+    "kev": "sh scripts/kev.sh"
   },
   "dependencies": {
     "@ai-sdk/devtools": "^1.0.87",
