@@ -1,0 +1,9 @@
+{
+  "name": "readme-showcase-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Grava clipes do AI Lab (Playwright) e monta MP4 + GIF (ffmpeg) para o README.",
+  "dependencies": {
+    "playwright-core": "1.56.1"
+  }
+}

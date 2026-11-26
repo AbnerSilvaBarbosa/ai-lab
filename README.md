@@ -63,6 +63,10 @@ src/
 
 ## Observabilidade (`/observabilidade`)
 
+![Observabilidade: KPIs de tokens e custo, troca do modelo de referência para GPT-5, lista de execuções e a linha do tempo de uma execução com a entrada e a saída de cada ferramenta](docs/clips/observabilidade.gif)
+
+No clipe: os números do dia, o custo recalculado para outro modelo pago, as execuções (inclusive as do sandbox, com a versão do prompt) e o detalhe de uma execução, com a linha do tempo dos passos e o que cada ferramenta recebeu e devolveu. Vídeo com mais qualidade: [docs/clips/observabilidade.mp4](docs/clips/observabilidade.mp4).
+
 Cada chamada ao modelo fica registrada: tokens, custo, tempo de cada passo e o que cada ferramenta fez. Tudo usa o sistema de **telemetria do AI SDK 7** (`telemetry.integrations`), sem SDK de terceiros.
 
 - **Integração própria → ClickHouse.** `src/engines/ai-sdk/telemetry.ts` implementa a interface `Telemetry` do AI SDK (`onStart`, `onStepEnd`, `onToolExecutionEnd`, `onEnd`, `onAbort`, `onError`). No fim da chamada, grava em `ai_obs.runs`, `ai_obs.steps` e `ai_obs.tool_calls`.
@@ -80,6 +84,10 @@ Cada chamada ao modelo fica registrada: tokens, custo, tempo de cada passo e o q
 - **Isolamento.** As tabelas ficam no database `ai_obs`, com um usuário próprio (`ai_obs`: só `SELECT` e `INSERT` ali). O `ai_reader` da IA não enxerga essas tabelas. Os registros expiram em 90 dias (TTL).
 
 ## Prompts versionados + sandbox (`/prompts`)
+
+![Prompts: guia de versionamento, os quatro registros, a lista de versões com o prompt final e o sandbox rodando a v2 ao lado da produção](docs/clips/prompts.gif)
+
+No clipe: o guia, os registros (ClickHouse, Langfuse, PromptLayer, Braintrust) com o acesso de cada um, a v2 ("abrir a resposta com KPIs") com o prompt final já preenchido e o sandbox comparando produção (v1) × v2 na mesma pergunta, com tempo e tokens de cada lado. A espera pelo modelo aparece acelerada 12×. Vídeo com mais qualidade: [docs/clips/prompts.mp4](docs/clips/prompts.mp4).
 
 O prompt de sistema de cada experimento fica num **registro de prompts** no ClickHouse, como no Langfuse ou no PromptLayer. O app tem uma tela para editar, testar e publicar. A página também traz um guia explicando a prática.
 
@@ -124,3 +132,7 @@ Modelos free têm limite de requisições e saem do ar com frequência. Rode o s
 - `runSelect` ainda filtra: só aceita um único `SELECT`/`WITH`.
 - O painel do ui-sdk não aceita SQL: só opções de listas fechadas.
 - A ponte do ui-sdk só permite `setValue`/`setChecked`/`toggle`; o header e o chat ficam fora do alcance do agente (`data-agent-hidden`).
+
+## Mantendo este README
+
+A skill `readme-showcase` (`.claude/skills/readme-showcase`) mostra ao agente como atualizar este README a cada commit com coisa nova e como gravar os clipes (`docs/clips`). A gravação usa Playwright, com um cursor desenhado e as esperas do modelo aceleradas, e o ffmpeg gera o MP4 e o GIF. Os roteiros de cada clipe ficam em `.claude/skills/readme-showcase/tours`, para regravar quando a tela mudar.

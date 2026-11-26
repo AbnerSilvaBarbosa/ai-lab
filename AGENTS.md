@@ -16,3 +16,4 @@ Before using ui-sdk, read node_modules/@ui-sdk/react/docs/llms.txt. To build a n
 
 - `src/core` must not import any AI framework (ai, langchain, ...). Framework code lives in `src/engines/<id>`.
 - Every engine returns the AI SDK UI Message Stream protocol so both fronts (/assistant-ui, /ui-sdk) keep working.
+- Before committing anything new (route, screen, engine, tool, command, env var or visible change), use the `readme-showcase` skill (`.claude/skills/readme-showcase/SKILL.md`): update README.md and record/re-record the clip in `docs/clips` when the change is visible.
