@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { BadgeWithDot } from "@/components/base/badges/badges";
 import { AgentChat } from "@/components/ui-sdk/agent-chat";
+import { AgentCursor } from "@/components/ui-sdk/agent-cursor";
 import { Dashboard } from "@/components/ui-sdk/dashboard";
 import { DEFAULT_DASHBOARD, type DashboardState } from "@/core/dashboard/spec";
 
@@ -33,6 +34,7 @@ export function UiSdkExperiment() {
       <aside className="glass-strong flex h-[60vh] flex-col overflow-hidden rounded-2xl lg:sticky lg:top-0 lg:h-auto lg:w-[420px]">
         <AgentChat />
       </aside>
+      <AgentCursor />
     </div>
   );
 }

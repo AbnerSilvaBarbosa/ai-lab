@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 // Aplica o tema antes da pintura (evita piscar): escolha salva ou a do sistema.
-const themeScript = `try{var t=localStorage.getItem("ai-lab:theme");var d=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.classList.toggle("dark-mode",d)}catch(e){}`;
+const themeScript = `try{var t=localStorage.getItem("ai-lab:theme");var d=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;var h=document.documentElement;h.classList.toggle("dark-mode",d);h.dataset.theme=d?"dark":"light"}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

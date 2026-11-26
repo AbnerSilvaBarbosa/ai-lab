@@ -1,4 +1,4 @@
-import { ArrowRight, Cursor03, Database01, MessageChatCircle, Server01 } from "@untitledui/icons";
+import { Activity, ArrowRight, Cursor03, Database01, MessageChatCircle, Server01 } from "@untitledui/icons";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -92,6 +92,23 @@ export default function Home() {
             ))}
           </div>
         </div>
+
+        <SectionTitle>Observabilidade</SectionTitle>
+        <Link
+          href="/observabilidade"
+          className="glass pressable group flex flex-col gap-5 rounded-2xl p-6 outline-brand focus-visible:outline-2 md:flex-row md:items-center"
+        >
+          <FeaturedIcon icon={Activity} color="brand" theme="gradient" size="lg" />
+          <div className="flex-1">
+            <p className="flex items-center gap-2 text-md font-semibold text-primary">
+              Tokens, custo e tempo de cada chamada
+              <ArrowRight className="size-5 text-quaternary transition group-hover:translate-x-1 group-hover:text-brand-secondary" />
+            </p>
+            <p className="mt-1 text-sm text-tertiary">
+              Telemetria do AI SDK 7 gravada no ClickHouse: passos, ferramentas, linha do tempo e quanto custaria num modelo pago.
+            </p>
+          </div>
+        </Link>
 
         <SectionTitle>Base de dados · escola</SectionTitle>
         <Suspense fallback={<p className="text-sm text-tertiary">Lendo o ClickHouse…</p>}>

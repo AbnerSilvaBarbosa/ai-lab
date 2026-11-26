@@ -199,6 +199,99 @@
   filter: blur(4px);
 }
 
+/* ------------------------------------------------------------------ Estados de IA
+   Pesquisa (NN/g, Cloudscape, uxpatterns.dev): o status diz O QUE está sendo feito,
+   o resultado com forma conhecida ganha skeleton com essa forma, e o movimento é
+   contínuo e calmo (linear em loop) para não competir com a leitura. */
+
+/* Texto de status com brilho passando ("Consultando o ClickHouse…") */
+.text-shimmer {
+  background: linear-gradient(
+      100deg,
+      var(--color-text-tertiary) 35%,
+      var(--color-text-primary) 50%,
+      var(--color-text-tertiary) 65%
+    )
+    0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer-text 2.2s linear infinite;
+}
+@keyframes shimmer-text {
+  from { background-position: 100% 0; }
+  to { background-position: -150% 0; }
+}
+
+/* Bloco de skeleton com um reflexo varrendo */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-bg-tertiary);
+  border-radius: 6px;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  animation: skeleton-sweep 1.6s linear infinite;
+}
+.dark-mode .skeleton::after {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent);
+}
+@keyframes skeleton-sweep {
+  to { transform: translateX(100%); }
+}
+
+/* Cursor da IA no experimento ui-sdk: vai até o controle, "clica" e segue.
+   O deslocamento usa ease-in-out (elemento que já está na tela indo de A a B). */
+.ai-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  pointer-events: none;
+  transition:
+    transform var(--ai-cursor-travel, 520ms) var(--ease-in-out),
+    opacity 200ms var(--ease-out);
+  will-change: transform;
+}
+.ai-cursor-arrow {
+  transition: transform 140ms var(--ease-out);
+  filter: drop-shadow(0 2px 4px rgb(83 56 158 / 0.35));
+}
+.ai-cursor[data-clicking] .ai-cursor-arrow {
+  transform: scale(0.82);
+}
+@keyframes ai-click-ripple {
+  from { opacity: 0.9; transform: translate(-50%, -50%) scale(0.2); }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+.ai-cursor-ripple {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 2px solid var(--color-brand-500);
+  animation: ai-click-ripple 480ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer { animation: none; background: none; color: var(--color-text-tertiary); }
+  .skeleton::after { animation: none; display: none; }
+  .skeleton { animation: skeleton-pulse 1.8s ease-in-out infinite; }
+  /* O cursor não viaja: aparece no destino com fade. */
+  .ai-cursor { transition: opacity 200ms var(--ease-out); }
+  .ai-cursor-ripple { animation-name: fade; }
+}
+@keyframes skeleton-pulse {
+  50% { opacity: 0.6; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Menos e mais gentil, não zero: some o movimento, fica o fade */
   .pressable:active { transform: none; }
@@ -210,6 +303,43 @@
 }
 @keyframes fade {
   from { opacity: 0; }
+}
+
+/* ------------------------------------------------------------------ Observabilidade
+   Painel lateral: entra deslizando (ease-out, 300ms) e sai mais rápido (180ms).
+   Barras do waterfall crescem da esquerda, em cascata curta (35ms por linha). */
+.obs-overlay[data-entering] { animation: fade 200ms var(--ease-out); }
+.obs-overlay[data-exiting] { animation: fade-out 160ms ease-in forwards; }
+.obs-drawer[data-entering] { animation: drawer-in 300ms var(--ease-out); }
+.obs-drawer[data-exiting] { animation: drawer-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+@keyframes drawer-in {
+  from { transform: translateX(calc(100% + 1rem)); }
+}
+@keyframes drawer-out {
+  to { transform: translateX(calc(100% + 1rem)); }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+.obs-bar {
+  transform-origin: left;
+  animation: bar-grow 420ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+@keyframes bar-grow {
+  from { transform: scaleX(0); }
+}
+.obs-seg-indicator { transition: left 220ms var(--ease-out), width 220ms var(--ease-out); }
+.obs-live { animation: live-pulse 2s ease-in-out infinite; }
+@keyframes live-pulse {
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .obs-drawer[data-entering] { animation-name: fade; }
+  .obs-drawer[data-exiting] { animation-name: fade-out; }
+  .obs-bar { animation-name: fade; }
+  .obs-seg-indicator { transition: none; }
+  .obs-live { animation: none; }
 }
 
 /* ------------------------------------------------------------------ Fundo

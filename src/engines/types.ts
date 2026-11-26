@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import type { TraceMeta } from "@/core/observability/types";
 import type { Scenario } from "@/core/scenarios";
 
 /*
@@ -15,11 +16,15 @@ import type { Scenario } from "@/core/scenarios";
 export type EngineRequest = {
   messages: UIMessage[];
   scenario: Scenario;
+  /** Prompt de sistema já pronto (versão escolhida + variáveis preenchidas). */
+  instructions: string;
   /** Id do modelo no OpenRouter, ex.: "anthropic/claude-sonnet-5.5" */
   model: string;
   /** Contexto extra vindo do front (ex.: mudanças que a pessoa fez no painel). */
   context?: string;
   signal?: AbortSignal;
+  /** Quem é a chamada (conversa, turno, pedido). O engine grava junto da telemetria. */
+  trace: Pick<TraceMeta, "chatId" | "turn" | "kind" | "prompt" | "promptVersion" | "promptStore" | "source">;
 };
 
 export interface ChatEngine {

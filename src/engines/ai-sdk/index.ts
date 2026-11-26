@@ -11,9 +11,11 @@ import {
   type Tool,
   type ToolSet,
 } from "ai";
+import { DevToolsTelemetry } from "@ai-sdk/devtools";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import type { ToolDef } from "@/core/tools/types";
 import type { ChatEngine } from "../types";
+import { clickhouseTelemetry } from "./telemetry";
 
 const openrouter = createOpenRouter({
   apiKey: process.env.OPENROUTER_API_KEY,
@@ -42,12 +44,13 @@ function toAiSdkTools(defs: ToolDef[]): ToolSet {
 
 export const aiSdkEngine: ChatEngine = {
   id: "ai-sdk",
-  async handle({ messages, scenario, model, context, signal }) {
+  async handle({ messages, scenario, instructions, model, context, signal, trace }) {
     const tools = toAiSdkTools(scenario.tools);
-    const instructions = await scenario.instructions();
+    const startedAt = Date.now();
 
     const result = streamText({
-      model: openrouter(model),
+      // `usage.include`: o OpenRouter devolve o custo real de cada passo (providerMetadata.openrouter.usage.cost).
+      model: openrouter(model, { usage: { include: true } }),
       instructions: context ? `${instructions}\n\n## Contexto do front\n${context}` : instructions,
       messages: await convertToModelMessages(messages),
       tools,
@@ -56,6 +59,15 @@ export const aiSdkEngine: ChatEngine = {
       // Ferramentas do navegador param o loop aqui; o front devolve o resultado e reenvia.
       stopWhen: isStepCount(10),
       abortSignal: signal,
+      // Telemetria do AI SDK 7: cada run/passo/ferramenta vai pro ClickHouse (tela /observabilidade).
+      // Em desenvolvimento, o DevTools oficial também grava em .devtools/ (viewer: `npm run devtools`).
+      telemetry: {
+        functionId: scenario.id,
+        integrations: [
+          clickhouseTelemetry({ ...trace, engine: "ai-sdk", scenario: scenario.id }),
+          ...(process.env.NODE_ENV !== "production" ? [DevToolsTelemetry()] : []),
+        ],
+      },
     });
 
     return createUIMessageStreamResponse({
@@ -63,6 +75,12 @@ export const aiSdkEngine: ChatEngine = {
         stream: result.stream,
         tools,
         redactToolErrors: false, // mantém o erro de SQL visível (bom pra estudar)
+        // Metadados da mensagem (AI SDK UI): o front recebe tokens, tempo e versão do prompt
+        // junto da resposta, sem consultar nada. O sandbox de prompts mostra isso em cada coluna.
+        messageMetadata: ({ part }) => {
+          if (part.type === "start") return { model, promptVersion: trace.promptVersion };
+          if (part.type === "finish") return { usage: part.totalUsage, durationMs: Date.now() - startedAt };
+        },
         onError: (error) => {
           console.error("[engine:ai-sdk]", error);
           return error instanceof Error ? error.message : "Erro inesperado.";

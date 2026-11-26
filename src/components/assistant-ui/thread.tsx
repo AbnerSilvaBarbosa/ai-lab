@@ -6,11 +6,13 @@ import {
   MessagePrimitive,
   ThreadPrimitive,
   type ToolCallMessagePartProps,
+  useAuiState,
 } from "@assistant-ui/react";
 import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown";
 import { BarChart10, Clock, LineChartUp03, Send01, Stars02, StopCircle, Table, Zap } from "@untitledui/icons";
 import remarkGfm from "remark-gfm";
 import { styles as buttonStyles } from "@/components/base/buttons/button";
+import { AiStatus, Orb, activityOf } from "@/components/ai/ai-status";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { ToolView } from "@/components/genui/tool-view";
 import { SUGGESTIONS } from "@/lib/suggestions";
@@ -58,14 +60,56 @@ function UserMessage() {
   );
 }
 
+/* ------------------------------------------------------------------ Estados de carregamento
+   O que está acontecendo AGORA, lido da última parte da mensagem:
+   nada ainda → lendo o pedido; ferramenta rodando → o nome dela; ferramenta pronta e
+   nada novo → analisando; texto chegando → escrevendo (o próprio texto é o indicador). */
+type PartLike = { type: string; toolName?: string; result?: unknown };
+
+function activityOfParts(parts: readonly PartLike[]): string {
+  const last = parts.filter((p) => p.type === "text" || p.type === "tool-call").at(-1);
+  if (!last) return "thinking";
+  if (last.type === "text") return "writing";
+  return last.result === undefined ? (last.toolName ?? "thinking") : "analyzing";
+}
+
+function useMessageActivity() {
+  const running = useAuiState((s) => (s.message as { status?: { type: string } }).status?.type === "running");
+  const activity = useAuiState((s) => activityOfParts(s.message.parts as readonly PartLike[]));
+  return running ? activity : null;
+}
+
+/** Avatar do assistente: vira o orb enquanto a resposta está sendo feita. */
+function AssistantAvatar({ activity }: { activity: string | null }) {
+  return (
+    <span className="glass mt-0.5 grid size-8 shrink-0 place-items-center rounded-full text-brand-secondary">
+      {activity ? <Orb state={activityOf(activity).orb} size={20} /> : <Stars02 className="size-4" />}
+    </span>
+  );
+}
+
+/** Resposta ainda não começou (só a mensagem da pessoa na tela). */
+function PendingReply() {
+  const waiting = useAuiState((s) => s.thread.isRunning && s.thread.messages.at(-1)?.role === "user");
+  if (!waiting) return null;
+  return (
+    <div className="animate-rise flex gap-3 py-3">
+      <AssistantAvatar activity="thinking" />
+      <AiStatus activity="thinking" orb={false} className="pt-1.5" />
+    </div>
+  );
+}
+
 function AssistantMessage() {
+  const activity = useMessageActivity();
   return (
     <MessagePrimitive.Root className="animate-rise flex gap-3 py-3">
-      <span className="glass mt-0.5 grid size-8 shrink-0 place-items-center rounded-full text-brand-secondary">
-        <Stars02 className="size-4" />
-      </span>
+      <AssistantAvatar activity={activity} />
       <div className="min-w-0 flex-1">
         <MessagePrimitive.Parts components={{ Text: MarkdownText, tools: { Fallback: ToolRenderer } }} />
+        {(activity === "thinking" || activity === "analyzing") && (
+          <AiStatus activity={activity} orb={false} className="animate-rise pt-1.5 pb-1" />
+        )}
         <MessagePrimitive.Error>
           <ErrorPrimitive.Root className="surface mt-2 rounded-xl px-4 py-3 text-sm text-error-primary">
             <ErrorPrimitive.Message />
@@ -111,6 +155,7 @@ export function Thread() {
             </div>
           </ThreadPrimitive.Empty>
           <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
+          <PendingReply />
         </div>
       </ThreadPrimitive.Viewport>
 

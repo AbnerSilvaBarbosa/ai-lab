@@ -8,7 +8,11 @@ import { Tooltip } from "@/components/base/tooltip/tooltip";
 export function ThemeToggle() {
   function toggle() {
     const dark = !document.documentElement.classList.contains("dark-mode");
-    const apply = () => document.documentElement.classList.toggle("dark-mode", dark);
+    const apply = () => {
+      document.documentElement.classList.toggle("dark-mode", dark);
+      // data-theme: lido pelo ThinkingOrb (theme="auto") para escolher a tinta do orb.
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    };
     // apple-design: evitar salto brusco de brilho → crossfade curto via View Transitions.
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (document.startViewTransition && !reduce) document.startViewTransition(apply);

@@ -2,14 +2,15 @@
 
 import { useSyncExternalStore } from "react";
 import { DEFAULT_ENGINE } from "@/core/engines-catalog";
+import { DEFAULT_PROMPT_STORE } from "@/core/prompts/catalog";
 import { DEFAULT_MODEL } from "@/core/models";
 
-// Store mínima (sem lib) do que o header escolhe: modelo e engine.
+// Store mínima (sem lib) do que o header escolhe (modelo e engine) e do registro de prompts.
 // Os chats leem `getSettings()` no momento de enviar cada mensagem.
-export type Settings = { model: string; engine: string };
+export type Settings = { model: string; engine: string; promptStore: string };
 
 const KEY = "ai-lab:settings";
-const DEFAULTS: Settings = { model: DEFAULT_MODEL, engine: DEFAULT_ENGINE };
+const DEFAULTS: Settings = { model: DEFAULT_MODEL, engine: DEFAULT_ENGINE, promptStore: DEFAULT_PROMPT_STORE };
 const listeners = new Set<() => void>();
 let current: Settings | undefined;
 

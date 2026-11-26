@@ -40,7 +40,7 @@ export function NavTabs({ items, active }: { items: Item[]; active: string }) {
   }, [active]);
 
   return (
-    <nav className="relative rounded-[10px] bg-secondary_alt/60 p-0.5 ring-1 ring-secondary ring-inset">
+    <nav className="relative max-w-full min-w-0 overflow-x-auto rounded-[10px] bg-secondary_alt/60 p-0.5 ring-1 ring-secondary ring-inset [scrollbar-width:none]">
       <div ref={listRef} className="relative flex gap-0.5">
         {items.map((item) => (
           <Link

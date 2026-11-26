@@ -19,6 +19,9 @@ npm run dev                   # http://localhost:3000
 ClickHouse Play (SQL no navegador): http://localhost:8123/play (usuário `ai_reader` / senha `ai_reader`).
 Para recriar a base do zero: `docker compose down -v && docker compose up -d`.
 
+> Já tinha o ClickHouse rodando antes da observabilidade e dos prompts? Crie as tabelas novas sem apagar nada:
+> `for f in clickhouse/init/0{4,5}-*.sql; do docker exec -i ai-lab-clickhouse clickhouse-client --user admin --password admin --multiquery < $f; done`
+
 ## Experimentos de front
 
 | Rota | Biblioteca | Ideia |
@@ -57,6 +60,48 @@ src/
 2. Converta `scenario.tools` (ToolDef neutro) para ferramentas da biblioteca. Ferramenta **sem** `execute` é do navegador: só repasse a chamada.
 3. Devolva o stream no protocolo **UI Message Stream do AI SDK**, que é o que os dois fronts entendem (para LangChain existe o adaptador `@ai-sdk/langchain`).
 4. Registre em `src/engines/index.ts` e marque `ready: true` em `src/core/engines-catalog.ts`.
+
+## Observabilidade (`/observabilidade`)
+
+Cada chamada ao modelo fica registrada: tokens, custo, tempo de cada passo e o que cada ferramenta fez. Tudo usa o sistema de **telemetria do AI SDK 7** (`telemetry.integrations`), sem SDK de terceiros.
+
+- **Integração própria → ClickHouse.** `src/engines/ai-sdk/telemetry.ts` implementa a interface `Telemetry` do AI SDK (`onStart`, `onStepEnd`, `onToolExecutionEnd`, `onEnd`, `onAbort`, `onError`). No fim da chamada, grava em `ai_obs.runs`, `ai_obs.steps` e `ai_obs.tool_calls`.
+- **O que aparece na tela:**
+  - execuções e conversas;
+  - tokens de entrada, saída, raciocínio e cache;
+  - p50/p95 de duração e tempo até o 1º token;
+  - tokens por segundo de cada modelo;
+  - chamadas, erros e duração de cada ferramenta.
+
+  Clique numa execução para ver a linha do tempo dos passos (espera × geração × ferramentas), com a entrada e a saída de cada ferramenta.
+- **Custo.** O OpenRouter informa o custo real de cada passo (`usage: { include: true }`). Os modelos free custam US$ 0, então a tela também mostra **quanto o mesmo uso custaria num modelo pago**, com os preços da API pública de modelos do OpenRouter (dá pra escolher o modelo).
+- **Conversas e turnos.** A rota recebe o `id` da conversa que o `useChat` manda. No ui-sdk, as ferramentas `snapshot`, `act` e `query` rodam no navegador: elas aparecem como "roda no navegador", e a resposta seguinte vira uma execução de **continuação** do mesmo turno.
+- **AI SDK DevTools (oficial da Vercel).** Em desenvolvimento, as mesmas chamadas também vão para o `DevToolsTelemetry`, com o prompt e a resposta crus. Para abrir o viewer: `npm run devtools` → http://localhost:4983. Os dados ficam em `.devtools/`, que está no `.gitignore`.
+- **Isolamento.** As tabelas ficam no database `ai_obs`, com um usuário próprio (`ai_obs`: só `SELECT` e `INSERT` ali). O `ai_reader` da IA não enxerga essas tabelas. Os registros expiram em 90 dias (TTL).
+
+## Prompts versionados + sandbox (`/prompts`)
+
+O prompt de sistema de cada experimento fica num **registro de prompts** no ClickHouse, como no Langfuse ou no PromptLayer. O app tem uma tela para editar, testar e publicar. A página também traz um guia explicando a prática.
+
+- **Template com variáveis.** `{{hoje}}`, `{{banco}}` (schema + regras de SQL) e `{{controles}}` (opções do painel do ui-sdk) são preenchidas na hora (`src/core/scenarios`).
+- **Versões imutáveis** em `ai_obs.prompt_versions`. Editar = salvar a próxima versão, com uma nota dizendo o que mudou. A v1 nasce do texto do código, que também serve de reserva se o banco cair.
+- **Rótulo `production`** (`ai_obs.prompt_labels`): o chat lê o rótulo a cada pedido, com cache de 5 s. **Publicar** e **fazer rollback** = mover o rótulo, sem deploy.
+- **Sandbox:** roda uma pergunta com o rascunho (ou uma versão salva) **ao lado da produção**, pela mesma rota `/api/chat`, com as mesmas ferramentas e os dados reais do ClickHouse. Tokens e tempo chegam pelo `messageMetadata` do AI SDK. No ui-sdk, as ferramentas do navegador aparecem como plano (o sandbox não tem o painel).
+- **Execução ligada à versão:** cada run grava `prompt_version` (0 = rascunho) e `source` (`chat` ou `sandbox`). A lista de versões mostra execuções, média de tokens, tempo e erros de cada versão, e a Observabilidade mostra a versão de cada execução.
+- Tabelas: `clickhouse/init/05-prompts.sql`. Num ClickHouse que já existia, aplique como o `04` (comando lá em cima).
+
+### Trocar o registro de prompts (ClickHouse, Langfuse, PromptLayer, Braintrust)
+
+Na tela de prompts, o bloco "Onde o prompt mora" troca o registro, do mesmo jeito que o seletor troca o engine. A escolha vale para a tela e para o chat. Todos seguem a interface `PromptStore` (`src/core/prompts/stores`), com a mesma ideia: versões imutáveis e um rótulo de produção.
+
+| Registro | Onde roda | Como configurar | Observação |
+|---|---|---|---|
+| ClickHouse (nosso) | banco do lab | nada | duas tabelas feitas à mão |
+| Langfuse | **local**, via Docker | `docker compose -f langfuse/docker-compose.yml up -d` → http://localhost:3100 (login `admin@ai-lab.local` / `ai-lab-local`) | open source; rótulos `production`/`latest`, editor, playground e "Linked Generations" |
+| PromptLayer | nuvem | `PROMPTLAYER_API_KEY` no `.env.local` | rótulo de produção é o release label `prod`; a nota de versão tem limite de 72 caracteres; não há API para listar versões (busca uma a uma) |
+| Braintrust | nuvem | `BRAINTRUST_API_KEY` no `.env.local` | versões são ids de transação (viram 1, 2, 3 aqui). Environments ("production") só existem no plano Pro: no grátis, o ponteiro de produção fica no nosso ClickHouse. Com `BRAINTRUST_ENVIRONMENTS=1` passa a usar o recurso nativo |
+
+O Langfuse local usa cerca de 2 a 3 GB de RAM e não expõe portas de banco (o ClickHouse do lab já usa 8123/9000). Para parar: `docker compose -f langfuse/docker-compose.yml down` (acrescente `-v` para apagar os dados).
 
 ## Modelos (gratuitos)
 

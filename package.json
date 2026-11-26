@@ -6,9 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "devtools": "devtools"
   },
   "dependencies": {
+    "@ai-sdk/devtools": "^1.0.87",
     "@ai-sdk/react": "^4.0.186",
     "@assistant-ui/ai-sdk": "^0.0.20",
     "@assistant-ui/react": "^0.15.38",
@@ -21,7 +23,7 @@
     "@ui-sdk/core": "^0.1.0-beta.17",
     "@ui-sdk/react": "^0.1.0-beta.17",
     "@untitledui/icons": "^0.0.23",
-    "ai": "^7.0.181",
+    "ai": "^7.0.183",
     "input-otp": "^1.5.0",
     "next": "16.4.6",
     "react": "19.3.0",
@@ -35,6 +37,7 @@
     "tailwind-merge": "^3.7.1",
     "tailwindcss-animate": "^1.0.7",
     "tailwindcss-react-aria-components": "^2.2.0",
+    "thinking-orbs": "^0.3.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {

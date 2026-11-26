@@ -3,6 +3,7 @@
 import { Stars02 } from "@untitledui/icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLayoutEffect, useRef } from "react";
 import { Select } from "@/components/base/select/select";
 import { ENGINES } from "@/core/engines-catalog";
 import { MODELS } from "@/core/models";
@@ -14,6 +15,8 @@ const NAV = [
   { href: "/", label: "Início" },
   { href: "/assistant-ui", label: "assistant-ui" },
   { href: "/ui-sdk", label: "ui-sdk" },
+  { href: "/prompts", label: "Prompts" },
+  { href: "/observabilidade", label: "Observabilidade" },
 ];
 
 const engineItems = ENGINES.map((e) => ({ id: e.id, label: e.label, isDisabled: !e.ready }));
@@ -23,9 +26,22 @@ const modelItems = MODELS.map((m) => ({ id: m.id, label: m.label }));
 export function Header() {
   const pathname = usePathname();
   const { model, engine } = useSettings();
+  const ref = useRef<HTMLDivElement>(null);
+
+  // No celular o header quebra em várias linhas: --header-h acompanha a altura real
+  // (o conteúdo das páginas começa abaixo dele).
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const sync = () => document.documentElement.style.setProperty("--header-h", `${el.offsetHeight + 12}px`);
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   return (
-    <div data-agent-hidden className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3">
+    <div ref={ref} data-agent-hidden className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3">
       <header className="glass-strong pointer-events-auto mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl px-3 py-2">
         <Link href="/" className="flex items-center gap-2 rounded-lg pr-1 outline-brand focus-visible:outline-2">
           <span className="grid size-8 place-items-center rounded-[10px] bg-linear-to-br from-brand-500 to-brand-700 text-white shadow-xs-skeuomorphic">

@@ -23,7 +23,7 @@ import {
   PERIODOS,
   type DashboardState,
 } from "@/core/dashboard/spec";
-import { ToolError, ToolLoading } from "@/components/genui/card";
+import { ToolError } from "@/components/genui/card";
 import { ChartCard } from "@/components/genui/chart-card";
 import { DataTable } from "@/components/genui/data-table";
 import { KpiCards } from "@/components/genui/kpi-cards";
@@ -106,7 +106,11 @@ export function Dashboard({ state, onChange }: Props) {
       </div>
 
       {error && <ToolError label="Consulta do painel" error={error} />}
-      {!data && loading && <ToolLoading label="Carregando dados do ClickHouse…" />}
+      {!data && loading && (
+        <p role="status" className="surface-inset rounded-2xl px-4 py-3 text-sm">
+          <span className="text-shimmer font-medium">Carregando dados do ClickHouse…</span>
+        </p>
+      )}
 
       {data && (
         <div className={`flex flex-col gap-4 transition-opacity ${loading ? "opacity-60" : ""}`}>

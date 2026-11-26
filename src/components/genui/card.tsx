@@ -43,18 +43,6 @@ export function GenCard({
   );
 }
 
-export function ToolLoading({ label }: { label: string }) {
-  return (
-    <div className="surface-inset flex w-full items-center gap-3 overflow-hidden rounded-2xl px-4 py-3 text-sm text-tertiary">
-      <span className="relative flex size-2.5">
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand-solid opacity-60" />
-        <span className="relative inline-flex size-2.5 rounded-full bg-brand-solid" />
-      </span>
-      {label}
-    </div>
-  );
-}
-
 export function ToolError({ label, error, sql }: { label: string; error?: string; sql?: string }) {
   return (
     <div className="surface animate-materialize flex w-full gap-3 rounded-2xl p-4 text-sm">

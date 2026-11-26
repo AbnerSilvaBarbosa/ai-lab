@@ -2,10 +2,11 @@
 
 import { ChevronRight, Database01 } from "@untitledui/icons";
 import type { ChartOutput, KpiOutput, QueryOutput, TableOutput } from "@/core/tools/outputs";
-import { ToolError, ToolLoading } from "./card";
+import { ToolError } from "./card";
 import { ChartCard } from "./chart-card";
 import { DataTable } from "./data-table";
 import { KpiCards } from "./kpi-cards";
+import { ToolSkeleton } from "./tool-skeleton";
 
 /**
  * Adaptador único: as duas bibliotecas (AI SDK e assistant-ui) convertem o
@@ -32,7 +33,7 @@ export function ToolView({ toolName, status, input, output, errorText }: ToolVie
   const sql = (input as { sql?: string } | undefined)?.sql;
 
   if (status === "error") return <ToolError label={label} error={errorText} sql={sql} />;
-  if (status === "loading" || output === undefined) return <ToolLoading label={`${label}…`} />;
+  if (status === "loading" || output === undefined) return <ToolSkeleton toolName={toolName} input={input} />;
 
   switch (toolName) {
     case "showChart":
