@@ -1,4 +1,4 @@
-import { Activity, ArrowRight, Cursor03, Database01, MessageChatCircle, Scales02, Server01 } from "@untitledui/icons";
+import { Activity, ArrowRight, Cursor03, Database01, Image01, MessageChatCircle, Scales02, Server01 } from "@untitledui/icons";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -107,6 +107,24 @@ export default function Home() {
             <p className="mt-1 text-sm text-tertiary">
               Uma corrida de triagem de mensagens de alunos: modelos de decisão abertos rodando na sua máquina contra um LLM, com
               probabilidades, acerto pelo gabarito e o que iria para revisão.
+            </p>
+          </div>
+        </Link>
+
+        <SectionTitle>Geração de imagem</SectionTitle>
+        <Link
+          href="/imagens"
+          className="glass pressable group flex flex-col gap-5 rounded-2xl p-6 outline-brand focus-visible:outline-2 md:flex-row md:items-center"
+        >
+          <FeaturedIcon icon={Image01} color="brand" theme="gradient" size="lg" />
+          <div className="flex-1">
+            <p className="flex items-center gap-2 text-md font-semibold text-primary">
+              Imagens de graça: modelo aberto no seu Mac × nuvem grátis
+              <ArrowRight className="size-5 text-quaternary transition group-hover:translate-x-1 group-hover:text-brand-secondary" />
+            </p>
+            <p className="mt-1 text-sm text-tertiary">
+              Z-Image-Turbo rodando local com mflux (MLX) lado a lado com a cota grátis da Cloudflare e o Pollinations: mesmo prompt,
+              tempo e memória de cada um.
             </p>
           </div>
         </Link>

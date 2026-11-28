@@ -9,7 +9,9 @@
     "lint": "eslint",
     "devtools": "devtools",
     "laya": "LAYA_HOST=127.0.0.1 LAYA_PORT=8010 LAYA_MODELS=multilingual LAYA_DEFAULT_MODEL=multilingual LAYA_PRELOAD=1 uvx --python 3.12 --from 'laya[serve]' laya-serve",
-    "kev": "sh scripts/kev.sh"
+    "kev": "sh scripts/kev.sh",
+    "imagem": "uv run --python 3.12 scripts/imagem-server.py",
+    "imagem:preparar": "uvx --python 3.12 --from mflux==0.24.0 mflux-save --model ${IMAGEM_MODEL:-flux2-klein-4b} --quantize ${IMAGEM_QUANTIZE:-8} --path .image-models/${IMAGEM_MODEL:-flux2-klein-4b}-${IMAGEM_QUANTIZE:-8}bit"
   },
   "dependencies": {
     "@ai-sdk/devtools": "^1.0.87",

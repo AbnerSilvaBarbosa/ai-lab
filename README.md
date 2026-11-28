@@ -18,6 +18,10 @@ npm run dev                   # http://localhost:3000
 # opcional, para /decisoes (precisa de uv: https://docs.astral.sh/uv/)
 npm run laya                  # Laya em http://127.0.0.1:8010 (baixa ~1,3 GB na 1ª vez)
 npm run kev                   # Kev 0.8B em http://127.0.0.1:8009 (clona o repo e baixa ~2 GB na 1ª vez)
+
+# opcional, para /imagens (também com uv; Mac com Apple Silicon)
+npm run imagem:preparar       # 1ª vez: baixa o FLUX.2 klein 4B (~16 GB) e salva comprimido em .image-models/ (8 GB)
+npm run imagem                # servidor de imagem em http://127.0.0.1:8011
 ```
 
 ClickHouse Play (SQL no navegador): http://localhost:8123/play (usuário `ai_reader` / senha `ai_reader`).
@@ -137,6 +141,33 @@ Um **modelo de decisão** ("System One") não escreve texto. Ele recebe um estad
 - **Detalhe:** clique num quadradinho (ou use "Uma mensagem") para ver as barras de cada opção, o gabarito, o tempo e os tokens de cada motor.
 - **Como funciona:** Laya, Kev e Jev falam o mesmo protocolo (`POST /v1/systemone`), então um cliente só serve para os três (`src/core/decisions/systemone.ts`); muda a URL. O AI SDK tem o `experimental_decide` com o provider `@ai-sdk/typesafe-ai`, mas aqui o protocolo é chamado direto para não perder os campos extras de cada motor. Cada decisão vai para `ai_obs.decisions` (uma linha por pergunta, com o gabarito), para comparar por SQL depois.
 - **Na primeira corrida (24 mensagens, Mac M5):** Laya ~110 ms por decisão e 59% de acerto; Kev ~200 ms e 69% (89% no que decidiria sozinho); LLM grátis ~12 s e 92 a 96%. A Laya foi mais de 100× mais rápida que o LLM. Sem treino nos nossos dados os modelos abertos erram mais que o LLM; o próximo passo natural é o fine-tune com o gabarito (os dois projetos têm receita para isso).
+
+## Geração de imagem (`/imagens`)
+
+![Imagens: o mesmo prompt gerado no Mac pelo FLUX.2 klein 4B (36 s) e no Pollinations (5 s), com tempo, passos e pico de memória de cada um](docs/clips/imagens.gif)
+
+No clipe: os três geradores, uma das ideias prontas em formato paisagem, as duas imagens chegando (a espera aparece acelerada 8×) com os números de cada uma, e a imagem do Mac em tamanho grande. Vídeo com mais qualidade: [docs/clips/imagens.mp4](docs/clips/imagens.mp4).
+
+Gerar imagem sem pagar. A tela manda o mesmo prompt para todos os geradores ao mesmo tempo e mostra lado a lado o resultado, o tempo e (no local) o pico de memória.
+
+| Gerador | Onde roda | Como sobe | Observação |
+|---|---|---|---|
+| [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) via [mflux](https://github.com/filipstrand/mflux) | local (MLX) | `npm run imagem:preparar` uma vez, depois `npm run imagem` | Apache-2.0. Sem limite e nada sai da máquina. `IMAGEM_MODEL=z-image-turbo` troca pelo Z-Image-Turbo (Apache-2.0) |
+| Cloudflare Workers AI | nuvem | `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` no `.env.local` | FLUX.1 [schnell]. 10 mil neurons por dia grátis; passou do limite, a chamada falha em vez de cobrar. Implementado e desligado sem chave |
+| [Pollinations](https://pollinations.ai) | nuvem | nada | Público e sem chave: 1 pedido a cada 15 s e marca d'água. Rápido, mas segue o prompt pior |
+
+- **Usar:** escreva o prompt (ou clique numa ideia), escolha o formato e clique em **Gerar** (⌘↵). Semente vazia = aleatória; clique na semente de uma imagem para repetir a mesma composição. Clique na imagem para ver grande, ou em "baixar". Nada é gravado: recarregou a página, o histórico some.
+- **Como funciona:** `scripts/imagem-server.py` é um servidor HTTP pequeno (só biblioteca padrão + mflux, rodado pelo `uv`). Ele carrega o modelo uma vez numa thread só (o MLX amarra o modelo à thread que o carregou) e atende os pedidos em fila, uma imagem por vez. O Next fala com ele e com as nuvens em `src/engines/images.ts`; a rota é `POST /api/images`, e `GET /api/images/engines` diz quem está pronto.
+- **Por que `imagem:preparar`:** o modelo original ocupa 16 GB (klein) a 33 GB (Z-Image-Turbo) no disco, e o mflux só o comprime para 8 bits depois de carregar. Num Mac de 16 GB isso estoura a memória: a primeira imagem do Z-Image-Turbo levou 23 min, com pico de 25 GB e o resto no swap. Com a cópia já comprimida salva em `.image-models/` (fora do git), o modelo carrega em ~1 s. Depois de preparar, o original no cache do Hugging Face (`~/.cache/huggingface/hub`) pode ser apagado; o servidor não usa mais.
+- **Medido num MacBook M5 de 16 GB, 1024×1024, com outros apps abertos:**
+
+  | Modelo (8 bits) | Passos | Tempo por imagem | Pico de memória |
+  |---|---|---|---|
+  | FLUX.2 klein 4B (padrão) | 4 | 21 a 39 s | 8,3 GB |
+  | Z-Image-Turbo 6B | 9 | 97 a 132 s | 10,9 GB |
+
+  O Z-Image-Turbo tem foto um pouco mais realista, mas com 16 GB fica no limite da memória e leva 3 a 4 vezes mais. Com 32 GB ou mais, os dois andam bem mais rápido.
+- **Outros modelos:** o mflux roda vários (`uvx --from mflux mflux-generate --help` lista). O servidor conhece `flux2-klein-4b` e `z-image-turbo`; para outro, acrescente um `elif` em `load_model()`.
 
 ## Modelos (gratuitos)
 

@@ -45,3 +45,6 @@ next-env.d.ts
 
 # modelos de decisão locais (Kev, venvs, pesos)
 /.decision-models
+
+# geração de imagem local (cópias comprimidas dos modelos, ~7 GB cada)
+/.image-models
