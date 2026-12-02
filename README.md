@@ -22,6 +22,9 @@ npm run kev                   # Kev 0.8B em http://127.0.0.1:8009 (clona o repo 
 # opcional, para /imagens (também com uv; Mac com Apple Silicon)
 npm run imagem:preparar       # 1ª vez: baixa o FLUX.2 klein 4B (~16 GB) e salva comprimido em .image-models/ (8 GB)
 npm run imagem                # servidor de imagem em http://127.0.0.1:8011
+
+# opcional, traces também no Arize Phoenix (open source, com Postgres)
+docker compose -f phoenix/docker-compose.yml up -d   # http://localhost:6006
 ```
 
 ClickHouse Play (SQL no navegador): http://localhost:8123/play (usuário `ai_reader` / senha `ai_reader`).
@@ -71,12 +74,19 @@ src/
 
 ## Observabilidade (`/observabilidade`)
 
-![Observabilidade: KPIs de tokens e custo, troca do modelo de referência para GPT-5, lista de execuções e a linha do tempo de uma execução com a entrada e a saída de cada ferramenta](docs/clips/observabilidade.gif)
+![Observabilidade: o guia de como o trace funciona e das ferramentas, os KPIs de tokens e custo, a troca do modelo de referência para GPT-5, a lista de execuções e a linha do tempo de uma execução com a entrada e a saída de cada ferramenta](docs/clips/observabilidade.gif)
 
-No clipe: os números do dia, o custo recalculado para outro modelo pago, as execuções (inclusive as do sandbox, com a versão do prompt) e o detalhe de uma execução, com a linha do tempo dos passos e o que cada ferramenta recebeu e devolveu. Vídeo com mais qualidade: [docs/clips/observabilidade.mp4](docs/clips/observabilidade.mp4).
+No clipe: o guia do trace de IA (onde nasce, quem coleta, onde fica guardado e as ferramentas lado a lado), os números do dia, o custo recalculado para outro modelo pago, as execuções (inclusive as do sandbox, com a versão do prompt) e o detalhe de uma execução, com a linha do tempo dos passos e o que cada ferramenta recebeu e devolveu. Vídeo com mais qualidade: [docs/clips/observabilidade.mp4](docs/clips/observabilidade.mp4).
 
-Cada chamada ao modelo fica registrada: tokens, custo, tempo de cada passo e o que cada ferramenta fez. Tudo usa o sistema de **telemetria do AI SDK 7** (`telemetry.integrations`), sem SDK de terceiros.
+Cada chamada ao modelo fica registrada: tokens, custo, tempo de cada passo e o que cada ferramenta fez. Tudo usa o sistema de **telemetria do AI SDK 7** (`telemetry.integrations`). A tela própria não usa SDK de terceiros; o Arize Phoenix (opcional, abaixo) recebe os mesmos dados por OpenTelemetry.
 
+- **Guia na própria tela.** Um bloco no topo (abre na 1ª visita e lembra se você fechou) explica:
+  - o caminho do trace: nasce no servidor, o AI SDK coleta, as integrações levam, um banco guarda e uma tela mostra;
+  - o que são trace, span e sessão;
+  - quando usar ClickHouse e quando usar Postgres;
+  - os cuidados com os dados.
+
+  Também traz uma tabela com esta tela, o Phoenix, o DevTools, o Langfuse e as opções em nuvem: onde cada uma roda, onde guarda e para que serve. No fim, explica como levar tudo para um servidor.
 - **Integração própria → ClickHouse.** `src/engines/ai-sdk/telemetry.ts` implementa a interface `Telemetry` do AI SDK (`onStart`, `onStepEnd`, `onToolExecutionEnd`, `onEnd`, `onAbort`, `onError`). No fim da chamada, grava em `ai_obs.runs`, `ai_obs.steps` e `ai_obs.tool_calls`.
 - **O que aparece na tela:**
   - execuções e conversas;
@@ -90,6 +100,29 @@ Cada chamada ao modelo fica registrada: tokens, custo, tempo de cada passo e o q
 - **Conversas e turnos.** A rota recebe o `id` da conversa que o `useChat` manda. No ui-sdk, as ferramentas `snapshot`, `act` e `query` rodam no navegador: elas aparecem como "roda no navegador", e a resposta seguinte vira uma execução de **continuação** do mesmo turno.
 - **AI SDK DevTools (oficial da Vercel).** Em desenvolvimento, as mesmas chamadas também vão para o `DevToolsTelemetry`, com o prompt e a resposta crus. Para abrir o viewer: `npm run devtools` → http://localhost:4983. Os dados ficam em `.devtools/`, que está no `.gitignore`.
 - **Isolamento.** As tabelas ficam no database `ai_obs`, com um usuário próprio (`ai_obs`: só `SELECT` e `INSERT` ali). O `ai_reader` da IA não enxerga essas tabelas. Os registros expiram em 90 dias (TTL).
+
+### Também no Arize Phoenix (OpenTelemetry, guardado em Postgres)
+
+![Arize Phoenix: o trace de uma pergunta em árvore, com agente, passos, chamadas ao modelo e ferramentas, e o erro de SQL de uma ferramenta](docs/clips/phoenix.png)
+
+O mesmo chat pode mandar os traces também para o [Arize Phoenix](https://github.com/Arize-ai/phoenix), que é open source e roda local. É um jeito pronto de guardar e ver trace, para comparar com a tela própria. Aqui ele grava num **Postgres** em vez do ClickHouse.
+
+```bash
+docker compose -f phoenix/docker-compose.yml up -d   # http://localhost:6006
+# login: admin@localhost / ai-lab-local
+```
+
+No `.env.local` (os valores do `.env.example` já servem para o Phoenix local): `PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006` e `PHOENIX_API_KEY`. Sem `PHOENIX_COLLECTOR_ENDPOINT`, o Phoenix fica desligado e nada muda.
+
+- **Como chega lá.** `src/engines/ai-sdk/phoenix.ts` cria a integração `OpenTelemetry` do `@ai-sdk/otel`. O processador da OpenInference (`@arizeai/phoenix-otel`) traduz os spans `gen_ai.*` para o formato do Phoenix, e o exporter manda tudo por OTLP para `/v1/traces`. Ela entra na lista `telemetry.integrations` ao lado do ClickHouse e do DevTools: integrações por chamada substituem as globais, por isso não usamos `registerTelemetry`.
+- **O que aparece:** cada pergunta vira um trace em árvore (`invoke_agent <cenário>` → `step N` → `chat <modelo>` → `execute_tool <ferramenta>`). Cada span tem prompt de sistema, mensagens, raciocínio, chamadas de ferramenta com argumentos, tokens (inclusive cache) e erros.
+- **Conversas.** O `id` da conversa vira `session.id`, então a aba **Sessions** junta os turnos. `chatId`, `turn`, `scenario`, `promptVersion` e `source` viram metadados filtráveis. Só essas chaves saem do processo (`telemetry.includeRuntimeContext`). Cabeçalhos HTTP nunca são enviados, porque podem levar a chave do OpenRouter.
+- **Só os spans de IA.** O provider não é registrado como global, então as rotas e os `fetch` do Next.js não vão para o Phoenix.
+- **Decisões também.** O LLM de referência da `/decisoes` (`decide.ts`) manda o trace dele como `decisoes-llm`.
+- **Diferenças para a tela própria.**
+  - No Phoenix, se uma ferramenta deu erro, o trace inteiro aparece como erro, mesmo quando o modelo se corrige depois.
+  - O custo do Phoenix vem da tabela de preços dele, e não do custo real do OpenRouter. Nos modelos free dá US$ 0 nas duas telas.
+- **Infra.** O compose tem 3 serviços: o Phoenix, um Postgres 17 (sem porta exposta) e o `phoenix-init`, que roda uma vez para não obrigar a trocar a senha do admin no 1º login. O login fica ligado, como seria num servidor. O assistente do Phoenix não roda bash no servidor. Para parar: `docker compose -f phoenix/docker-compose.yml down` (acrescente `-v` para apagar os dados).
 
 ## Prompts versionados + sandbox (`/prompts`)
 
@@ -150,6 +183,26 @@ O OpenRouter escolhe em dois níveis, e a tela mostra os dois lado a lado com o 
   - Juntando os três modelos, o mais barato foi o DeepSeek V4.1 Flash e o de menor latência foi o Gemma 4 31B, cada um num provedor diferente.
   - Sem `cost_tier: "low"`, o Auto Router recusa perguntas de explicar com 404 ("No model left by the jev-router model lists"): ele sobe a pergunta de nível e nenhum modelo barato da lista é aceito. A mensagem de erro indica que o Auto Router usa o Jev para classificar o pedido.
 - **Limites dos modelos grátis:** 20 pedidos por minuto e 50 por dia, ou 1.000 por dia para contas que já compraram US$ 10 em créditos. A variante `:free` normalmente tem um provedor só, então ordenar provedores não muda nada nela.
+
+## Parâmetros de geração (`/parametros`)
+
+![Parâmetros: as probabilidades reais do próximo token mudando com temperatura, min-p e top-p; o mesmo slogan gerado com 6 configurações, com a temperatura 1,9 virando lixo e o min-p consertando; e o guia de cada parâmetro](docs/clips/parametros.gif)
+
+No clipe: as barras de probabilidade do próximo token mudando com a temperatura, o min-p e o top-p cortando os candidatos fracos, 100 sorteios, o mesmo slogan gerado com 6 configurações e o guia com as receitas. A espera pelas respostas aparece acelerada 8×. Vídeo com mais qualidade: [docs/clips/parametros.mp4](docs/clips/parametros.mp4).
+
+Explica temperatura, top-p, top-k, min-p, top-a, as penalidades (frequência, presença, repetição), `max_tokens`, `stop`, `seed`, `logit_bias` e `logprobs`, em três partes:
+
+1. **O sorteio do próximo token.** Uma chamada ao Mistral Nemo traz os 20 candidatos mais prováveis para o 1º token da resposta (`logprobs` + `top_logprobs: 20`). Os controles de temperatura, top-k, top-p e min-p aplicam a mesma conta do servidor de inferência no navegador, na hora: a barra clara é a chance original, a cheia é a chance depois dos parâmetros, e os cortados aparecem riscados com o motivo. "Sortear 100×" mostra quantas vezes cada token sairia. Dá para fazer isso sem chamar a API de novo porque os logprobs que voltam são os do modelo, antes da temperatura: o mesmo token deu 91,8% com temperatura 0,2 e 91,4% com 1,5.
+2. **Na prática.** O mesmo prompt em 6 configurações, 3 vezes cada, de verdade: Robô (temperatura 0), Equilibrado, Criativo, Sem freio (1,9), Sem freio + min-p e uma Personalizada com todos os parâmetros. Cada cartão diz quantas das 3 respostas saíram diferentes.
+3. **Guia.** Um cartão por parâmetro, com o nome na API e no AI SDK, o intervalo, o que faz, quando usar e um exemplo da Escola Online. Também traz receitas por tarefa (SQL, triagem, chat, marketing, brainstorm, testes), os cuidados e um exemplo de código com o AI SDK e com a API.
+
+- **Como funciona:** a matemática fica em `src/core/sampling/math.ts` (temperatura → top-k → top-p → min-p → renormaliza → sorteia), e os textos do guia e os presets em `src/core/sampling/catalog.ts`. `POST /api/sampling/distribution` devolve os candidatos e `POST /api/sampling/generate` gera uma resposta. A rota valida os parâmetros (só os conhecidos, dentro dos intervalos da API, até 400 tokens). Os pedidos vão com `provider.require_parameters: true`, para o OpenRouter só usar provedores que aceitam todos os parâmetros: sem isso, um parâmetro não suportado é ignorado em silêncio.
+- **Custo:** o Mistral Nemo custa US$ 0,03 por milhão de tokens de saída. A busca de candidatos sai por ~US$ 0,000001, e a comparação inteira (18 respostas) por menos de US$ 0,0001.
+- **O que apareceu nos testes (01/12/2026):**
+  - Com temperatura 1 e nenhum corte, o modelo sorteou de verdade tokens com menos de 1% de chance ("ok" em "escolha um número de 1 a 10"). Com min-p 0,1 eles são cortados.
+  - Temperatura 1,9 sem corte gerou texto sem sentido, misturando idiomas. A mesma temperatura com min-p 0,1 gerou slogans normais.
+  - Com temperatura 1,2, o Nemo já soltou lixo em 1 de 3 respostas, por isso o preset Criativo usa 1,0. A faixa boa muda de modelo para modelo.
+  - Pela documentação do OpenRouter, o Claude Sonnet 5 e o Opus 4.7 ignoram `temperature`, `top_p` e `top_k` sem dar erro.
 
 ## Modelos de decisão (`/decisoes`)
 

@@ -8,6 +8,26 @@ const { page, pause } = rec;
 const section = (t) => page.locator(`section:has(h2:text-is("${t}"))`).first();
 
 await rec.goto("/observabilidade");
+// guia: como o trace nasce, é coletado e guardado, e as ferramentas lado a lado
+const guide = page.locator("section", { hasText: "Como funciona o trace de IA" }).first();
+await guide.getByText("Nasce no servidor").waitFor();
+await pause(700);
+for (const t of ["Nasce no servidor", "O AI SDK coleta", "Integrações levam", "Um banco guarda, uma tela mostra"]) {
+  await rec.moveTo(guide.getByText(t, { exact: true }));
+  await pause(900);
+}
+await rec.moveTo(guide.getByText("ClickHouse ou Postgres?"));
+await pause(1400);
+await rec.reveal(guide.locator("table"), "center");
+for (const t of ["Esta tela", "Arize Phoenix", "AI SDK DevTools"]) {
+  await rec.moveTo(guide.locator("tr", { hasText: t }).first());
+  await pause(900);
+}
+await pause(800);
+// fecha o guia e vai para os números
+await rec.reveal(guide.getByRole("button", { name: /Como funciona o trace de IA/ }), "center");
+await rec.click(guide.getByRole("button", { name: /Como funciona o trace de IA/ }));
+await pause(900);
 // KPIs
 for (const t of ["Tokens", "Se fosse um modelo pago", "Duração (p50)"]) {
   await rec.moveTo(page.getByText(t, { exact: true }).first());

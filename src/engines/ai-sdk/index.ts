@@ -16,6 +16,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { fallbackChain } from "@/core/fallback";
 import type { ToolDef } from "@/core/tools/types";
 import type { ChatEngine } from "../types";
+import { PHOENIX_CONTEXT, phoenixTelemetry } from "./phoenix";
 import { clickhouseTelemetry } from "./telemetry";
 
 const openrouter = createOpenRouter({
@@ -71,11 +72,23 @@ export const aiSdkEngine: ChatEngine = {
       },
       // Telemetria do AI SDK 7: cada run/passo/ferramenta vai pro ClickHouse (tela /observabilidade).
       // Em desenvolvimento, o DevTools oficial também grava em .devtools/ (viewer: `npm run devtools`).
+      // Só as chaves de PHOENIX_CONTEXT saem do processo (viram metadado no Phoenix).
+      runtimeContext: {
+        chatId: trace.chatId,
+        turn: trace.turn,
+        scenario: scenario.id,
+        promptVersion: trace.promptVersion,
+        source: trace.source,
+      },
+      // Integrações por chamada substituem as globais, então todas ficam listadas aqui.
       telemetry: {
         functionId: scenario.id,
+        includeRuntimeContext: PHOENIX_CONTEXT,
         integrations: [
           clickhouseTelemetry({ ...trace, engine: "ai-sdk", scenario: scenario.id }),
           ...(process.env.NODE_ENV !== "production" ? [DevToolsTelemetry()] : []),
+          // Arize Phoenix (opcional): liga com PHOENIX_COLLECTOR_ENDPOINT.
+          ...[phoenixTelemetry()].filter((t) => t !== null),
         ],
       },
     });

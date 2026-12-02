@@ -1,0 +1,68 @@
+# Arize Phoenix local (open source), só para o laboratório: recebe os traces do chat por
+# OpenTelemetry (OTLP) e guarda tudo num Postgres. Outra forma de guardar trace, ao lado
+# da nossa tela /observabilidade (ClickHouse) e do Langfuse.
+# - interface web e coletor OTLP na mesma porta: http://localhost:6006 (traces em /v1/traces);
+# - com login (como num servidor): admin@localhost / ai-lab-local;
+# - o lab manda os traces com PHOENIX_API_KEY = PHOENIX_ADMIN_SECRET daqui;
+# - o assistente do Phoenix não roda bash no servidor;
+# - nenhuma porta do Postgres exposta.
+# As senhas abaixo são de DESENVOLVIMENTO LOCAL. Não use em servidor.
+#
+#   docker compose -f phoenix/docker-compose.yml up -d
+#   e no .env.local: PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006
+#                    PHOENIX_API_KEY=ai-lab-local-phoenix-admin-key-0000000002
+name: ai-lab-phoenix
+
+services:
+  phoenix:
+    image: arizephoenix/phoenix:${PHOENIX_IMAGE_TAG:-version-22.1.0}
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports:
+      - 127.0.0.1:6006:6006
+    environment:
+      PHOENIX_SQL_DATABASE_URL: postgresql://phoenix:phoenix@postgres:5432/phoenix
+      PHOENIX_TELEMETRY_ENABLED: "false"
+      PHOENIX_ENABLE_AUTH: "true"
+      PHOENIX_SECRET: ai-lab-local-phoenix-secret-00000000001
+      PHOENIX_ADMIN_SECRET: ai-lab-local-phoenix-admin-key-0000000002
+      PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: ai-lab-local
+      PHOENIX_AGENTS_DISABLE_BASH: "true"
+
+  # Uma vez só: o Phoenix obriga a trocar a senha do admin no 1º login. No lab, a senha
+  # fixa acima já basta, então tiramos essa exigência assim que o admin existe.
+  phoenix-init:
+    image: docker.io/postgres:17
+    restart: "no"
+    depends_on:
+      phoenix: { condition: service_started }
+    environment:
+      PGPASSWORD: phoenix
+    entrypoint:
+      - sh
+      - -c
+      - |
+        for i in $$(seq 1 60); do
+          psql -h postgres -U phoenix -d phoenix -tAc "UPDATE users SET reset_password = false WHERE email = 'admin@localhost' RETURNING id" 2>/dev/null | grep -q . && echo "admin pronto" && exit 0
+          sleep 2
+        done
+        echo "admin não apareceu"; exit 1
+
+  postgres:
+    image: docker.io/postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: phoenix
+      POSTGRES_PASSWORD: phoenix
+      POSTGRES_DB: phoenix
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phoenix -d phoenix"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - phoenix-db:/var/lib/postgresql/data
+
+volumes:
+  phoenix-db:

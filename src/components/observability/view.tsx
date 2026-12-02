@@ -1,7 +1,7 @@
 "use client";
 
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control";
-import { LinkExternal01, MessageChatCircle, XClose } from "@untitledui/icons";
+import { MessageChatCircle, XClose } from "@untitledui/icons";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ComboBox } from "@/components/base/select/combobox";
@@ -10,6 +10,7 @@ import type { ModelPrice, ObsOverview, ObsRange, RunRecord } from "@/core/observ
 import { cx } from "@/utils/cx";
 import { fmtInt, perMillion } from "./fmt";
 import { ErrorCard, Kpis, ModelTable, Panel, RunsTable, TokensChart, ToolTable } from "./parts";
+import { ObservabilityGuide } from "./guide";
 import { RunDrawer } from "./run-drawer";
 
 const RANGES: { value: ObsRange; label: string }[] = [
@@ -22,7 +23,7 @@ const RANGES: { value: ObsRange; label: string }[] = [
 const PRICE_KEY = "ai-lab:obs-price-model";
 const POLL_MS = 5000;
 
-export function ObservabilityView() {
+export function ObservabilityView({ phoenixUrl }: { phoenixUrl?: string }) {
   const [range, setRange] = useState<ObsRange>("24h");
   const [chat, setChat] = useState<string>();
   const [live, setLive] = useState(true);
@@ -139,6 +140,8 @@ export function ObservabilityView() {
           </div>
         </div>
 
+        <ObservabilityGuide phoenixUrl={phoenixUrl} />
+
         {chat && (
           <div className="flex items-center gap-2 text-sm">
             <span className="text-tertiary">Filtrando a conversa</span>
@@ -208,7 +211,6 @@ export function ObservabilityView() {
               </>
             )}
 
-            <DevToolsNote />
           </>
         )}
       </div>
@@ -262,27 +264,6 @@ function EmptyState() {
           Abrir ui-sdk
         </Link>
       </div>
-    </div>
-  );
-}
-
-function DevToolsNote() {
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-1 text-sm text-tertiary">
-      <p className="min-w-0 flex-1">
-        Em desenvolvimento, as mesmas chamadas também vão para o <span className="font-semibold text-secondary">AI SDK DevTools</span>{" "}
-        (oficial da Vercel), com o prompt e a resposta crus. Rode <code className="font-mono text-secondary">npm run devtools</code> e abra
-        o viewer.
-      </p>
-      <a
-        href="http://localhost:4983"
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold text-brand-secondary outline-brand hover:bg-brand-primary_alt focus-visible:outline-2"
-      >
-        localhost:4983
-        <LinkExternal01 className="size-4" />
-      </a>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { toAnswers } from "@/core/decisions/normalize";
 import { optionKeys } from "@/core/decisions/triage";
 import type { DecisionRun, QuestionSet } from "@/core/decisions/types";
+import { phoenixTelemetry } from "./phoenix";
 
 /*
  * O "LLM de referência" da tela de decisões: o mesmo modelo de chat do lab respondendo as
@@ -40,6 +41,7 @@ export async function decideWithLlm(model: string, state: string, questions: Que
       ]),
     ),
   );
+  const phoenix = phoenixTelemetry();
   try {
     const result = await generateText({
       model: openrouter(model, { usage: { include: true } }),
@@ -48,6 +50,8 @@ export async function decideWithLlm(model: string, state: string, questions: Que
       maxOutputTokens: Number(process.env.MAX_OUTPUT_TOKENS ?? 4096),
       abortSignal: signal,
       output: Output.object({ schema }),
+      // Também aparece no Arize Phoenix, quando ligado (PHOENIX_COLLECTOR_ENDPOINT).
+      ...(phoenix && { telemetry: { functionId: "decisoes-llm", integrations: [phoenix] } }),
       system:
         "Você classifica mensagens de alunos de uma escola online. Para cada pergunta, distribua a probabilidade " +
         "entre as opções listadas (números de 0 a 1 que somam 1), refletindo sua certeza. Use exatamente as chaves dadas.",
