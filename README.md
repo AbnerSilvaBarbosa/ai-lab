@@ -119,6 +119,38 @@ Na tela de prompts, o bloco "Onde o prompt mora" troca o registro, do mesmo jeit
 
 O Langfuse local usa cerca de 2 a 3 GB de RAM e não expõe portas de banco (o ClickHouse do lab já usa 8123/9000). Para parar: `docker compose -f langfuse/docker-compose.yml down` (acrescente `-v` para apagar os dados).
 
+## Roteamento multi-modelo (`/roteamento`)
+
+![Roteamento: o mesmo prompt em 12 estratégias do OpenRouter; cada cartão mostra o provedor e o modelo que atenderam, o custo e a lista de candidatos, e a tabela de provedores marca quem cada estratégia escolheu](docs/clips/roteamento.gif)
+
+No clipe: a corrida com as 12 estratégias, quem atendeu cada uma, o "por que esse?" com os candidatos na ordem do OpenRouter e a tabela de provedores reordenada por tokens/s e latência. A espera pelas respostas aparece acelerada 8×. Vídeo com mais qualidade: [docs/clips/roteamento.mp4](docs/clips/roteamento.mp4).
+
+O OpenRouter escolhe em dois níveis, e a tela mostra os dois lado a lado com o mesmo prompt:
+
+- **Provedor:** o mesmo modelo aberto roda em vários provedores (DeepInfra, Together, CoreWeave...), com preço, latência e velocidade diferentes. O objeto `provider` no pedido decide qual atende.
+- **Modelo:** com `models: [...]` o OpenRouter também escolhe o modelo. Sem mais nada, é fallback em ordem. Com `provider.sort: { by, partition: "none" }`, ele junta os provedores de todos os modelos da lista e pega o melhor no critério pedido.
+
+| Estratégia | O que vai no pedido |
+|---|---|
+| Padrão | só `model` (balanceamento do OpenRouter) |
+| Mais barato / Mais tokens/s / Menor latência | `provider: { sort: "price" \| "throughput" \| "latency" }` (atalhos `:floor` e `:nitro`) |
+| Barato, mas rápido | `sort: "price"` + `preferred_max_latency: { p90: 2 }` + `preferred_min_throughput: { p50: 50 }` |
+| Grátis | `model: "<id>:free"` |
+| Fallback em ordem | `models: [a, b, c]` |
+| Mais barato / mais rápido / menor latência entre os modelos | `models: [...]` + `provider: { sort: { by, partition: "none" } }` |
+| Auto Router | `model: "openrouter/auto"` + `plugins: [{ id: "auto-router", allowed_models, cost_tier: "low" }]` |
+| Roteador grátis | `model: "openrouter/free"` |
+
+- **Como usar:** escreva o prompt, escolha o modelo das estratégias de provedor e a lista de modelos das estratégias de modelo (a ordem conta no fallback), e clique em **Correr**. Com **3 rodadas** dá para ver o Padrão trocando de provedor e os `sort` ficando no mesmo.
+- **Cada cartão mostra:** o provedor e o modelo que atenderam, o tempo até o primeiro token, o tempo total, os tokens/s, o custo real e, em "Por que esse?", os candidatos na ordem que o OpenRouter considerou. Abaixo, a **tabela de provedores** do modelo (preço, latência p50/p90, tokens/s e uptime dos últimos 30 min) marca quem cada estratégia escolheu.
+- **Como funciona:** `src/core/routing/openrouter.ts` chama a API do OpenRouter direto com `fetch`, sem o AI SDK, para mostrar o JSON de roteamento e ler o stream cru. Cada pedaço do stream traz `provider` e `model`, e o último traz `usage.cost`. O cabeçalho `X-OpenRouter-Metadata: enabled` faz a resposta trazer também `openrouter_metadata`, com a estratégia, a região e os candidatos. A tabela vem de `GET /api/v1/models/{id}/endpoints`, e o saldo de `GET /api/v1/credits`. As estratégias ficam em `src/core/routing/catalog.ts`; a rota é `POST /api/routing`, e `GET /api/routing?model=` devolve a tabela e o saldo.
+- **Custo:** resposta de até 300 tokens, sem raciocínio. Uma corrida com as 12 estratégias custou por volta de US$ 0,0004 nos modelos daqui. A tela mostra o saldo e o gasto da corrida, e desliga as estratégias pagas se o saldo ficar abaixo de 1 centavo. A rota só aceita os modelos do catálogo, para ninguém mandar um modelo caro pela tela.
+- **O que aprendemos na primeira corrida (01/12/2026):**
+  - O "mais barato" do Nemotron caiu na Darkbloom, que é barata mas leva ~6 s para o primeiro token. O "Barato, mas rápido" caiu na Crusoe, quase pelo mesmo preço e com ~0,5 s.
+  - Juntando os três modelos, o mais barato foi o DeepSeek V4.1 Flash e o de menor latência foi o Gemma 4 31B, cada um num provedor diferente.
+  - Sem `cost_tier: "low"`, o Auto Router recusa perguntas de explicar com 404 ("No model left by the jev-router model lists"): ele sobe a pergunta de nível e nenhum modelo barato da lista é aceito. A mensagem de erro indica que o Auto Router usa o Jev para classificar o pedido.
+- **Limites dos modelos grátis:** 20 pedidos por minuto e 50 por dia, ou 1.000 por dia para contas que já compraram US$ 10 em créditos. A variante `:free` normalmente tem um provedor só, então ordenar provedores não muda nada nela.
+
 ## Modelos de decisão (`/decisoes`)
 
 ![Decisões: Laya e Kev decidem 24 mensagens em poucos segundos enquanto o LLM leva mais de 40 s para 6; depois o placar e as probabilidades de cada motor numa mensagem](docs/clips/decisoes.gif)

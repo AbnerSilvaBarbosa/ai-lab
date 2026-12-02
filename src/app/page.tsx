@@ -1,4 +1,4 @@
-import { Activity, ArrowRight, Cursor03, Database01, Image01, MessageChatCircle, Scales02, Server01 } from "@untitledui/icons";
+import { Activity, ArrowRight, Cursor03, Database01, Image01, MessageChatCircle, Route, Scales02, Server01 } from "@untitledui/icons";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -92,6 +92,24 @@ export default function Home() {
             ))}
           </div>
         </div>
+
+        <SectionTitle>Roteamento multi-modelo</SectionTitle>
+        <Link
+          href="/roteamento"
+          className="glass pressable group flex flex-col gap-5 rounded-2xl p-6 outline-brand focus-visible:outline-2 md:flex-row md:items-center"
+        >
+          <FeaturedIcon icon={Route} color="brand" theme="gradient" size="lg" />
+          <div className="flex-1">
+            <p className="flex items-center gap-2 text-md font-semibold text-primary">
+              OpenRouter escolhendo o provedor e o modelo: mais barato, mais rápido ou automático
+              <ArrowRight className="size-5 text-quaternary transition group-hover:translate-x-1 group-hover:text-brand-secondary" />
+            </p>
+            <p className="mt-1 text-sm text-tertiary">
+              O mesmo prompt em 12 estratégias de roteamento ao mesmo tempo, com quem atendeu, o custo real, o tempo até o primeiro
+              token e a lista de candidatos que o OpenRouter considerou.
+            </p>
+          </div>
+        </Link>
 
         <SectionTitle>Modelos de decisão</SectionTitle>
         <Link

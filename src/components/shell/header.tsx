@@ -16,6 +16,7 @@ const NAV = [
   { href: "/assistant-ui", label: "assistant-ui" },
   { href: "/ui-sdk", label: "ui-sdk" },
   { href: "/prompts", label: "Prompts" },
+  { href: "/roteamento", label: "Roteamento" },
   { href: "/decisoes", label: "Decisões" },
   { href: "/imagens", label: "Imagens" },
   { href: "/observabilidade", label: "Observabilidade" },
