@@ -1,6 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import { ServedBy } from "@/components/ai/served-by";
 import { DefaultChatTransport, getToolName, isToolUIPart, type UIMessage } from "ai";
 import { Monitor01 } from "@untitledui/icons";
 import { useEffect, useRef } from "react";
@@ -22,6 +23,9 @@ type Meta = {
   model?: string;
   promptVersion?: number | null;
   durationMs?: number;
+  servedModel?: string;
+  servedProvider?: string;
+  fallback?: boolean;
   usage?: { inputTokens?: number; outputTokens?: number; outputTokenDetails?: { reasoningTokens?: number } };
 };
 
@@ -128,6 +132,7 @@ export function SandboxRun({
         <Stat label="entrada" value={meta?.usage ? `${fmtInt(meta.usage.inputTokens)} tok` : "—"} />
         <Stat label="saída" value={meta?.usage ? `${fmtInt(meta.usage.outputTokens)} tok` : "—"} />
         <Stat label="passos" value={steps ? String(steps) : "—"} />
+        <ServedBy meta={meta} always />
         {meta?.promptVersion != null && (
           <span className="ml-auto text-quaternary">{meta.promptVersion === 0 ? "rascunho" : `prompt v${meta.promptVersion}`}</span>
         )}

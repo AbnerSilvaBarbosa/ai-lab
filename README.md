@@ -212,9 +212,18 @@ Teste feito em 25/11/2026 com `node scripts/bench-models.mjs http://localhost:30
 | `baidu/ernie-5.5-flash-preview:free` | ✅ 7 s | ✅ 1 s | explora com runQuery antes |
 | `openrouter/free` | ✅ 24 s | ⚠️ | roteador: modelo varia, errou SQL no ui-sdk |
 | `google/gemma-4-31b-it:free` | — | — | limite de uso do provedor na hora do teste |
-| `inclusionai/ling-3.2-flash:free` | — | — | limite de uso do provedor na hora do teste |
+| `inclusionai/ling-3.2-flash:free` | — | — | saiu do catálogo do OpenRouter em 01/12/2026 (removido da lista) |
 
 Modelos free têm limite de requisições e saem do ar com frequência. Rode o script de novo para atualizar a tabela.
+
+### Fallback entre modelos grátis
+
+Quando o modelo escolhido no header falha, o chat não quebra: o pedido vai para o OpenRouter com `models: [escolhido, reserva 1, reserva 2]`, e o próprio OpenRouter tenta o próximo da lista no mesmo pedido. O fallback acontece quando o modelo dá limite de uso (429), está fora do ar, o contexto não cabe ou a moderação barra. Quando outro modelo responde, a mensagem mostra em laranja quem respondeu, nos dois chats e no sandbox de `/prompts`. Na `/observabilidade`, cada passo já grava o modelo que respondeu de fato.
+
+- **Reservas:** só modelos `:free`, na ordem de `FALLBACK_ORDER` em `src/core/fallback.ts` (Nemotron 3.5 Super VL, ERNIE 5.5 Flash, Nemotron 3 Ultra, Gemma 4 31B). Cair de um grátis para um pago seria cobrado no preço do pago.
+- **Dois limites da API**, medidos em 01/12/2026: a lista aceita no máximo 3 modelos, e um id que não existe derruba o pedido inteiro com 400. Por isso a lista é conferida contra o catálogo público (`GET /api/v1/models`, guardado por 1 h) antes de ir. Se o modelo escolhido saiu do catálogo, o pedido já começa no primeiro reserva válido.
+- **Teste:** com o Gemma 4 31B grátis dando 429, o pedido foi atendido pelo Nemotron 3.5 Super VL na tentativa 2, sem custo.
+- **Desligar:** `OPENROUTER_FALLBACK=0` no `.env.local`. O `openrouter/free` não usa a lista, porque já sorteia entre os grátis sozinho.
 
 ## Segurança dos dados
 

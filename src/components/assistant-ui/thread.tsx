@@ -13,6 +13,7 @@ import { BarChart10, Clock, LineChartUp03, Send01, Stars02, StopCircle, Table, Z
 import remarkGfm from "remark-gfm";
 import { styles as buttonStyles } from "@/components/base/buttons/button";
 import { AiStatus, Orb, activityOf } from "@/components/ai/ai-status";
+import { ServedBy, type ServedMeta } from "@/components/ai/served-by";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { ToolView } from "@/components/genui/tool-view";
 import { SUGGESTIONS } from "@/lib/suggestions";
@@ -102,6 +103,8 @@ function PendingReply() {
 
 function AssistantMessage() {
   const activity = useMessageActivity();
+  // Os metadados que a rota devolve (messageMetadata do AI SDK) chegam em `metadata.custom`.
+  const served = useAuiState((s) => (s.message.metadata as { custom?: ServedMeta } | undefined)?.custom);
   return (
     <MessagePrimitive.Root className="animate-rise flex gap-3 py-3">
       <AssistantAvatar activity={activity} />
@@ -110,6 +113,7 @@ function AssistantMessage() {
         {(activity === "thinking" || activity === "analyzing") && (
           <AiStatus activity={activity} orb={false} className="animate-rise pt-1.5 pb-1" />
         )}
+        <ServedBy meta={served} className="pt-1.5" />
         <MessagePrimitive.Error>
           <ErrorPrimitive.Root className="surface mt-2 rounded-xl px-4 py-3 text-sm text-error-primary">
             <ErrorPrimitive.Message />

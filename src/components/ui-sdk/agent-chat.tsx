@@ -1,6 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import { ServedBy, type ServedMeta } from "@/components/ai/served-by";
 import {
   DefaultChatTransport,
   getToolName,
@@ -212,6 +213,7 @@ function Message({ message }: { message: UIMessage }) {
           />
         );
       })}
+      <ServedBy meta={message.metadata as ServedMeta | undefined} />
     </div>
   );
 }
