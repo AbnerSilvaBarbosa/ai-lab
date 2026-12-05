@@ -1,4 +1,4 @@
-import { Activity, ArrowRight, Cursor03, Database01, Image01, MessageChatCircle, Route, Scales02, Server01, Sliders04 } from "@untitledui/icons";
+import { Activity, ArrowRight, Cursor03, Database01, Image01, LayersThree01, MessageChatCircle, Route, Scales02, Server01, Sliders04 } from "@untitledui/icons";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -79,7 +79,7 @@ export default function Home() {
           <div className="flex-1">
             <p className="text-md font-semibold text-primary">Uma rota, vários engines</p>
             <p className="mt-1 text-sm text-tertiary">
-              Troque no seletor do topo ou pela variável <code className="font-mono text-secondary">AI_ENGINE</code>.
+              Troque no seletor da barra lateral ou pela variável <code className="font-mono text-secondary">AI_ENGINE</code>.
               Todos passam por <code className="font-mono text-secondary">/api/chat</code> e devolvem o mesmo protocolo de
               stream.
             </p>
@@ -125,6 +125,23 @@ export default function Home() {
             <p className="mt-1 text-sm text-tertiary">
               As probabilidades reais do próximo token mudando enquanto você mexe nos controles, o mesmo prompt gerado com 6 configurações
               lado a lado e um guia com receitas e exemplos de código.
+            </p>
+          </div>
+        </Link>
+
+        <SectionTitle>Frameworks: AI SDK × Mastra × LangChain</SectionTitle>
+        <Link
+          href="/frameworks"
+          className="glass pressable group flex flex-col gap-5 rounded-2xl p-6 outline-brand focus-visible:outline-2 md:flex-row md:items-center"
+        >
+          <FeaturedIcon icon={LayersThree01} color="brand" theme="gradient" size="lg" />
+          <div className="flex-1">
+            <p className="flex items-center gap-2 text-md font-semibold text-primary">
+              O mesmo problema em três frameworks, em 10 níveis
+              <ArrowRight className="size-5 text-quaternary transition group-hover:translate-x-1 group-hover:text-brand-secondary" />
+            </p>
+            <p className="mt-1 text-sm text-tertiary">
+              Chat, saída estruturada e agent com tools rodando lado a lado no mesmo modelo, com acerto, p50/p95, tokens, custo, linhas de código e notas de DX. Os níveis 4 a 10 (memória, RAG, workflows, multi-agente, stress) vêm a seguir.
             </p>
           </div>
         </Link>

@@ -85,7 +85,7 @@ node .claude/skills/readme-showcase/tours/<slug>.mjs /tmp/rs/<slug>
 node $S/edit.mjs /tmp/rs/<slug> docs/clips/<slug> [--speed 8]   # → .mp4 + .gif
 node $S/frames.mjs docs/clips/<slug>.mp4 8 --out /tmp/rs/<slug>-frames.png
 ```
-- `edit.mjs` corta o início e o fim, acelera as esperas (com o selo "N× mais rápido"), gera o MP4 (H.264) e o GIF. Se o GIF passar de 8 MB, ele reduz sozinho. Espera muito longa (> 60 s)? Use `--speed 12`.
+- `edit.mjs` corta o início e o fim, acelera as esperas (com o selo "N× mais rápido"), gera o MP4 (H.264) e o GIF. Se o GIF passar de 8 MB, ele reduz sozinho. Espera muito longa (> 60 s)? Use `--speed 12`. O selo diz "esperando o modelo gratuito"; para outro texto, passe `--note "esperando o modelo"`.
 - **Olhe a grade de quadros** (`Read` no PNG) antes de usar o clipe. Confira se tem tela branca, elemento cortado, trecho acelerado sem nada acontecendo ou final cortado. Para ver um momento exato: `ffmpeg -ss <s> -i clip.mp4 -frames:v 1 x.png`.
 - Limites: GIF ≤ 8 MB e MP4 ≤ 10 MB (o GitHub recusa arquivos acima de 100 MB, e GIFs grandes deixam o README lento).
 

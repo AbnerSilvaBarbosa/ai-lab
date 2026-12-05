@@ -18,6 +18,7 @@ const opt = (name, def) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? Number(argv[i + 1]) : def;
 };
+const waitNote = (() => { const i = argv.indexOf("--note"); return i >= 0 ? argv[i + 1] : "esperando o modelo gratuito"; })();
 const [dir, dest] = argv.filter((a, i) => !a.startsWith("--") && !argv[i - 1]?.startsWith("--"));
 if (!dir || !dest) {
   console.error("uso: node edit.mjs <pasta-da-gravação> <destino-sem-extensão> [--speed 8] [--gif-width 960] [--fps 12]");
@@ -62,7 +63,7 @@ const inputs = ["-i", video];
 let badge = null;
 if (fastCount) {
   badge = path.join(dir, `badge-${SPEED}x.png`);
-  if (!fs.existsSync(badge)) await makeBadge(badge, SPEED);
+  await makeBadge(badge, SPEED);
   inputs.push("-i", badge);
 }
 
@@ -117,7 +118,7 @@ async function makeBadge(file, speed) {
   const p = await b.newPage({ deviceScaleFactor: 1 });
   await p.setContent(`<html><body style="margin:0;background:transparent">
 <div id="b" style="display:inline-flex;align-items:center;gap:10px;padding:10px 18px;border-radius:999px;background:rgba(17,17,24,.82);color:#fff;font:600 18px/1 -apple-system,Inter,system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)">
-<span style="font-size:16px">▶▶</span> ${speed}× mais rápido · esperando o modelo gratuito</div></body></html>`);
+<span style="font-size:16px">▶▶</span> ${speed}× mais rápido · ${waitNote}</div></body></html>`);
   await p.locator("#b").screenshot({ path: file, omitBackground: true });
   await b.close();
 }

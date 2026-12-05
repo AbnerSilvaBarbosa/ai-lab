@@ -1,0 +1,47 @@
+# Evals da bancada /frameworks (AI SDK × Mastra × LangChain).
+# - Em todo PR que mexe na bancada: nível 10 com o modelo simulado (grátis, sem segredo). Falha se algum
+#   framework acertar menos de 28/30 ou duplicar o efeito colateral sob carga com falhas injetadas.
+# - Manual (workflow_dispatch): casos com gabarito num modelo de verdade. Precisa do segredo OPENCODE_API_KEY
+#   (ou OPENROUTER_API_KEY e BENCH_MODEL apontando para um modelo do OpenRouter).
+name: bench-evals
+
+on:
+  pull_request:
+    paths: ["src/core/bench/**", "src/engines/**", "src/app/api/bench/**", "scripts/bench-eval.mjs", "package-lock.json"]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "mock (simulado) ou real (modelo de verdade)"
+        default: real
+      model:
+        description: "Modelo da suíte real"
+        default: opencode-go/deepseek-v4.1-flash
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      bench-db:
+        image: pgvector/pgvector:pg17
+        env: { POSTGRES_USER: bench, POSTGRES_PASSWORD: bench, POSTGRES_DB: bench }
+        ports: ["5433:5432"]
+        options: --health-cmd "pg_isready -U bench" --health-interval 3s --health-retries 20
+    env:
+      BENCH_DATABASE_URL: postgres://bench:bench@localhost:5433/bench
+      OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      BENCH_MODEL: ${{ inputs.model }}
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - name: Sobe o app
+        run: |
+          npm start > app.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:3000/api/bench/meta > /dev/null && exit 0; sleep 2; done
+          cat app.log; exit 1
+      - run: node scripts/bench-eval.mjs --suite ${{ inputs.suite || 'mock' }}

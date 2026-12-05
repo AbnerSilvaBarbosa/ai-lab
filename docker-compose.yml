@@ -26,5 +26,25 @@ services:
       timeout: 3s
       retries: 20
 
+  # Postgres com pgvector só da bancada /frameworks (níveis 4 a 10): memória, RAG, checkpoints e
+  # snapshots de workflow dos três frameworks. Cada framework usa as próprias tabelas.
+  bench-db:
+    image: pgvector/pgvector:pg17
+    container_name: ai-lab-bench-db
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: bench
+      POSTGRES_PASSWORD: bench
+      POSTGRES_DB: bench
+    volumes:
+      - bench-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bench -d bench"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
 volumes:
   clickhouse-data:
+  bench-db:

@@ -41,8 +41,19 @@
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  /* altura reservada para o header flutuante: o conteúdo rola POR BAIXO do vidro */
-  --header-h: 80px;
+  /* Espaço no topo das páginas: no celular, a barra flutuante (o conteúdo rola POR BAIXO do vidro);
+     no desktop a navegação é a sidebar, então só um respiro. */
+  --header-h: 76px;
+  /* Largura da sidebar do desktop (recolhida: só ícones). */
+  --sidebar-w: 268px;
+}
+@media (min-width: 1024px) {
+  :root {
+    --header-h: 0.5rem;
+  }
+}
+:root[data-sidebar="collapsed"] {
+  --sidebar-w: 88px;
 }
 
 /* ------------------------------------------------------------------ Liquid glass

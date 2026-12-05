@@ -7,10 +7,21 @@ Todos os experimentos usam a mesma base (ClickHouse com dados fictícios da "Esc
 
 Na demonstração: a home, o **assistant-ui** respondendo "Como evoluiu a receita mês a mês?" com gráfico e KPIs gerados pela IA, e o **ui-sdk** com o agente mudando métrica, agrupamento, tipo de gráfico e tabela do painel a partir de um pedido em texto. As esperas pelo modelo gratuito aparecem aceleradas 8×. Versão em vídeo, com mais qualidade: [docs/demo.mp4](docs/demo.mp4).
 
+As telas ficam numa barra lateral, agrupadas por área (a lista está em `src/components/shell/nav.ts`; uma tela nova entra na área dela ali):
+
+| Área | Telas |
+|---|---|
+| Chat | `/assistant-ui`, `/ui-sdk`: duas formas de interface gerada por IA |
+| Modelos | `/parametros`, `/roteamento`, `/decisoes`, `/imagens`: escolher, ajustar e usar modelos |
+| Engenharia | `/prompts`, `/frameworks`: construir em cima dos modelos |
+| Produção | `/observabilidade`: traces, custo e latência |
+
+A barra recolhe para só ícones (o botão `«` no topo dela; a escolha fica salva) e, no celular, vira um menu. O rodapé dela tem o engine e o modelo do chat e o tema.
+
 ## Rodando
 
 ```bash
-docker compose up -d          # ClickHouse + seed (~5,6 milhões de linhas, ~30 s na primeira vez)
+docker compose up -d          # ClickHouse + seed (~5,6 milhões de linhas, ~30 s na primeira vez) e o Postgres da bancada /frameworks
 cp .env.example .env.local    # e preencha OPENROUTER_API_KEY
 npm install
 npm run dev                   # http://localhost:3000
@@ -46,7 +57,7 @@ Os dois usam os mesmos componentes visuais (`src/components/genui`), então a co
 
 Toda conversa passa por **uma rota**, `POST /api/chat`, que recebe `{ scenario, engine, model, messages }`.
 
-- `engine` vem do seletor no topo da tela. Sem ele, vale `AI_ENGINE` do `.env.local`, e depois o padrão `ai-sdk`.
+- `engine` vem do seletor da barra lateral. Sem ele, vale `AI_ENGINE` do `.env.local`, e depois o padrão `ai-sdk`.
 - Hoje existe o engine `ai-sdk` (Vercel AI SDK 7). LangChain e Mastra aparecem no seletor como "em breve".
 
 ```
@@ -204,6 +215,99 @@ Explica temperatura, top-p, top-k, min-p, top-a, as penalidades (frequência, pr
   - Com temperatura 1,2, o Nemo já soltou lixo em 1 de 3 respostas, por isso o preset Criativo usa 1,0. A faixa boa muda de modelo para modelo.
   - Pela documentação do OpenRouter, o Claude Sonnet 5 e o Opus 4.7 ignoram `temperature`, `top_p` e `top_k` sem dar erro.
 
+## Frameworks: AI SDK × Mastra × LangChain (`/frameworks`)
+
+![Frameworks: no modo Demonstração, o chat em stream no AI SDK, o agente do Mastra chamando as três tools para responder o MRR de novembro e a memória do LangChain lembrando o nome numa sessão nova; no fim, o modo Benchmark com a tabela dos três](docs/clips/frameworks.gif)
+
+No clipe: o nível 1 (chat em stream), o nível 3 (cada chamada de tool com argumentos e resultado), o nível 4 (o que ficou gravado na memória e o que entrou no contexto em cada sessão) e a troca para o modo Benchmark. As esperas pelo modelo aparecem aceleradas 4×. Vídeo com mais qualidade: [docs/clips/frameworks.mp4](docs/clips/frameworks.mp4).
+
+O mesmo problema resolvido com três frameworks, em 10 níveis que vão do chat ao stress de produção. O **AI SDK** puro é a linha de base, para ver o que o **Mastra** e o **LangChain** (v1 + LangGraph) acrescentam. Os 10 níveis rodam.
+
+| Nível | O que faz | Testa |
+|---|---|---|
+| 1. Chat com streaming | responde em stream; trocar de modelo é trocar um id | setup, boilerplate, DX inicial |
+| 2. Saída estruturada | linha de venda em texto livre → JSON validado (cliente, valor, produto, data), 50 exemplos com gabarito | Zod, retry quando o schema falha, taxa de acerto |
+| 3. Agent com tools | "qual o MRR de novembro?" com 3 tools (banco mock, cálculo, formatação), 6 perguntas com resposta conhecida (uma de erro de tool) | tool calling, tipagem, erro de tool |
+| 4. Memória | 5 roteiros de conversa em várias sessões (perfil, preferência, fato atualizado, histórico longo) com janela de 6 mensagens, tudo no Postgres | threads, working memory, controle da janela |
+| 5. RAG | 10 documentos (políticas internas e FAQ) e 30 perguntas com gabarito e fonte, 2 sem resposta na base | chunking, embeddings, pgvector, citação da fonte |
+| 6. Workflow com ramificação | pipeline de NF: ler CSV, validar, separar Guru × Asaas, LLM só nas linhas sem origem, CSV final; 3 lotes | passos tipados, branch, quanto fica determinístico |
+| 7. Human-in-the-loop | o mesmo pipeline pausa com as sugestões do LLM, o estado vai para o Postgres e a retomada usa objetos novos, como depois de um restart | durabilidade da pausa, retomada |
+| 8. Paralelismo e revisão | 3 emails de lançamento (tons direto, inspirador e consultivo) gerados em paralelo, revisão por regras fixas e por um revisor LLM, e só os reprovados são refeitos, até 3 ciclos; 3 briefings | fan-out, laço com limite, estado entre ciclos |
+| 9. Multi-agente | supervisor que delega para financeiro, marketing e suporte, cada um com as suas tools; 6 perguntas (duas pedem dois agentes, uma fora de escopo) | roteamento, contexto entre agentes |
+| 10. Produção e stress | o agente do nível 3 com falha injetada na tool, uma tool com efeito colateral e um modelo simulado que devolve 500/429; até 100 execuções simultâneas, traces no Langfuse, cold start e evals no CI | retries, idempotência, memória, observabilidade |
+
+**De onde vêm os modelos:** o seletor tem grupos. Os modelos do **OpenRouter** gastam créditos. Os **grátis**, também do OpenRouter, têm limite de 20 pedidos por minuto e caem com 429 com frequência, então servem para testar o código, não para medir latência. Os do **OpenCode Go** entram na sua assinatura mensal (id `opencode-go/<modelo>`, chave em `OPENCODE_API_KEY`). Com um modelo do Go escolhido, a tela mostra quanto da assinatura já foi usado na janela de 5 h, na semana e no mês (`/api/bench/usage`). O **simulado** (`mock/f10` = 10% de falhas) só aparece no nível 10.
+- O Go fala a API da OpenAI em `https://opencode.ai/inference/go/openai/v1`. Cada framework se conecta do seu jeito: o AI SDK usa `@ai-sdk/openai-compatible`, o Mastra recebe um objeto `{ id, url, apiKey, headers }` e o LangChain usa o `ChatOpenAI` com outra `baseURL`. O simulado vai pelo mesmo caminho.
+- O Go foi feito para coding agents e monitora o tráfego. Por isso a bancada se identifica com um User-Agent próprio (`ai-lab-bench/1.0`) e manda um `x-opencode-session` por caso (`src/core/bench/providers.ts`). O teste de carga com modelo de verdade fica limitado a 20 execuções, 5 ao mesmo tempo.
+- Os embeddings do RAG (`text-embedding-3-small`) também vêm do Go, que os libera para qualquer cliente. São iguais nos três.
+
+**Antes de rodar os níveis 4 a 10:** suba o Postgres da bancada (com pgvector, porta 5433) com `docker compose up -d bench-db`. Memória, vetores, snapshots e checkpoints dos três ficam nele, cada framework com as próprias tabelas ou schema (`l4`, `l7`). Para os traces do nível 10, suba também o Langfuse (`docker compose -f langfuse/docker-compose.yml up -d`, http://localhost:3100).
+
+**Dois modos em cada nível:**
+- **Demonstração** (o padrão): use o nível como no dia a dia, num framework de cada vez. Você conversa com o chat, pergunta para o agente, o RAG ou o supervisor, conversa com a memória (com botões de "Nova sessão" e "Esquecer tudo"), cola um CSV no pipeline, aprova ou corrige as linhas na pausa e preenche um briefing de email. O resultado aparece com a demonstração do nível (abaixo). A conversa da memória e a pausa do nível 7 ficam salvas no navegador e o estado de verdade no Postgres: dá para recarregar a página, ou reiniciar o servidor, e continuar de onde parou. Quem roda é `/api/bench/play`, com o mesmo código de cada framework.
+- **Benchmark**: compara os três nos casos fixos, com gabarito, como descrito a seguir. Os resultados ficam salvos no navegador.
+
+**Como usar o benchmark:** escolha o nível e o modelo (o mesmo nos três), quantas vezes cada caso roda (ou quantos casos, nos níveis 2 e 5) e clique em **Rodar nos 3**. A tabela compara:
+- acerto, contra o gabarito;
+- p50 e p95 do tempo, e o tempo até o 1º token no nível 1;
+- tokens e custo médio e total;
+- métricas do nível: retries (2), passos (3), tokens de entrada na última pergunta (4), fonte certa recuperada (5), chamadas ao LLM (6 e 8), linhas na pausa, tempo da retomada e sugestões aceitas (7), ciclos (8), agentes acionados e roteamento certo (9);
+- linhas de lógica e nota de DX.
+
+Cada coluna mostra o código do nível, a nota de DX com o que atrapalhou, cada execução (com o erro quando houver) e uma **demonstração** da execução escolhida, do jeito que faz sentido para o nível. Clique numa execução da lista para ver outra.
+
+| Nível | A demonstração mostra |
+|---|---|
+| 1 | o chat, com a resposta chegando em stream |
+| 2 | o texto livre e o JSON extraído campo a campo contra o gabarito |
+| 3 | cada tool chamada, com argumentos, resultado (ou erro) e tempo, e a resposta |
+| 4 | as sessões como conversa; em cada turno, o que estava no contexto (o perfil e as mensagens da janela) e, no fim, o que ficou gravado na memória e em que tabela |
+| 5 | os trechos recuperados, com a fonte certa marcada, e a resposta com a citação |
+| 6 | os passos do workflow e o caminho de cada linha (direto, recusada ou pelo LLM) |
+| 7 | a pausa (sugestões do LLM), a decisão do humano e a retomada só do Postgres, com onde cada framework guardou o estado |
+| 8 | os 3 emails com aprovação e o comentário do revisor |
+| 9 | a delegação (supervisor → especialistas) e as tools de cada especialista |
+
+As chamadas de tool vêm das tools neutras: cada uma anota a chamada num registro da execução (`src/core/bench/tool-log.ts`, com AsyncLocalStorage), sem mexer no código dos frameworks. O nível 10 tem um painel próprio: escolha quantas execuções simultâneas (10, 50 ou 100), a taxa de falha da tool e se manda traces ao Langfuse. Os três rodam um de cada vez, e a tabela mostra acerto, p50/p95, vazão, heap, duplicatas do efeito colateral e o cold start (importar o framework num processo Node novo).
+
+**Regras para ser justo:**
+- mesmo modelo, temperatura 0, `max_tokens` 2048 e os mesmos prompts, dados e tools nos três;
+- os mesmos tetos: 12 chamadas ao modelo por agente (níveis 3 e 9), janela de 6 mensagens (4), trechos de 600 caracteres e top-K 4 (5), 3 ciclos de revisão (8), 2 retries de chamada ao modelo (10);
+- custo = tokens × preço público do modelo (do OpenRouter ou da tabela do Go), porque cada framework expõe o custo de um jeito. Na assinatura, o que desconta da cota é menos que isso;
+- no RAG, o tempo do caso é só a pergunta: a indexação (uma vez por framework) aparece à parte;
+- as versões exatas dos pacotes aparecem no topo da tela.
+
+**Como funciona:**
+- **O que é neutro** (dados, gabarito, prompts, tools, regras do pipeline, preço e o Postgres) fica em `src/core/bench`.
+- **Cada framework** implementa o mesmo contrato (`BenchImpl`) em `src/engines/<framework>/bench/`, com um arquivo por nível (`l1-chat.ts` … `l10-stress.ts`). As linhas de lógica são contadas nesses arquivos, sem imports, comentários e linhas vazias.
+- **Executores** em `src/engines/bench-levels/` montam cada caso (sessões da memória, indexação do RAG, pausa e retomada do HITL) e pontuam pelo gabarito. O de stress fica em `src/engines/bench-stress.ts`.
+- **Rotas:** `/api/bench/run` roda um caso e mede (NDJSON em stream no nível 1). `/api/bench/meta` devolve os casos, o código e as versões. `/api/bench/stress` roda o teste de carga (POST) e o cold start (GET). `/api/bench/mock/v1/chat/completions` é o modelo simulado. `/api/bench/usage` mostra o consumo do Go.
+
+**Evals no CI:** `npm run bench:eval` roda o nível 10 com o modelo simulado (30 execuções simultâneas por framework, 10% de falhas no modelo e na tool) e falha se algum framework acertar menos de 28 de 30 ou duplicar o efeito colateral. Exigir 30 de 30 deixaria o CI instável: com 10% de falha e 2 retries, ≈0,4% das execuções caem por três falhas seguidas, o que é esperado. Não custa nada e não precisa de chave. `npm run bench:eval:real` roda casos com gabarito dos níveis 2, 3, 5 e 9 num modelo de verdade (`BENCH_MODEL`, padrão DeepSeek V4.1 Flash pelo Go) e falha abaixo de 70% (`BENCH_MIN`). Os dois esperam o app de pé (`BENCH_URL`). O workflow `.github/workflows/bench-evals.yml` roda o primeiro em todo PR que mexe na bancada, com o Postgres como serviço, e o segundo sob demanda (precisa do segredo `OPENCODE_API_KEY`).
+
+**Deploy no Coolify:** ainda não foi feito. O app sobe com `npm run build` e `npm start`. Precisa de um Postgres com pgvector (`BENCH_DATABASE_URL`) e das chaves `OPENROUTER_API_KEY` e `OPENCODE_API_KEY`. O Langfuse (`LANGFUSE_*`) é opcional. Para o nível 10 em produção, `PORT` tem que ser a porta em que o app escuta, porque o modelo simulado é chamado em `localhost`.
+
+**O que apareceu nos testes** (DeepSeek V4.1 Flash pelo Go; GPT-OSS 120B nos níveis 1 a 3; poucas rodadas, então é tendência, não conclusão):
+- **Nível 1:** os três dão 100%, com o mesmo número de tokens e p50 de 1,9 a 2,3 s.
+- **Nível 2:** o acerto ficou entre 70% e 90% e **muda entre rodadas mesmo com temperatura 0**. Os três erram a mesma linha ("fechei … c/ Diego Rocha hj"), então isso é limite do modelo, não do framework.
+- **Nível 3:** o desenho da tool importa mais que o framework. Com o banco devolvendo só o valor do ciclo, o modelo somava assinatura por assinatura e estourava o teto nos três. Com o `valorMensal` pronto, resolve em cerca de 4 passos. No LangChain, o limite padrão de 25 passos do grafo estourou antes do nosso teto. No Mastra, o `result.text` junta o texto de todos os passos (de novo nos níveis 4 e 9).
+- **LangChain pelo OpenCode Go:** GPT e Claude recusaram o histórico do `createAgent`, porque o agente põe `name` nas mensagens da IA e das tools e o Go não consegue manter esse campo ao traduzir para a API nativa desses modelos. O OpenRouter ignora o campo. Foi preciso um middleware para tirar os nomes, repetido em cada agente. AI SDK e Mastra funcionaram sem ajuste.
+- **Nível 4:** os três passaram nos 5 roteiros. A janela funciona nos três (≈620 a 900 tokens de entrada na última pergunta), e o fato do começo da conversa só sobrevive porque foi gravado no perfil. A working memory do Mastra vem pronta, mas as instruções dela custam ≈3× mais tokens de entrada por turno (≈2,2 mil).
+- **Nível 5:** 24 de 24 perguntas testadas certas, com a fonte certa recuperada em todas e as perguntas fora da base recusadas. Nenhum dos três sabe dizer "este corpus já está indexado": cada um precisou de um truque (coluna com hash, hash no nome do índice, hash no metadata).
+- **Nível 6:** tudo é determinístico, menos a escolha do gateway nas linhas sem origem: 5 chamadas ao LLM por lote, e 0 no lote sem linhas ambíguas, o que prova que o ramo funciona. O AI SDK é o mais curto (37 linhas, um `if` no lugar do branch); o Mastra, o mais verboso (85).
+- **Nível 7:** a pausa fica no Postgres de três jeitos: uma linha jsonb nossa no AI SDK (≈1,4 KB), um snapshot do Mastra (≈5,7 KB, com 45 tabelas `mastra_*` no schema) e ≈7 checkpoints por thread no LangGraph. A retomada leva ≈2 ms no AI SDK, ≈25 ms no LangGraph e ≈40 ms no Mastra. O Mastra barra a retomada dupla sozinho. No LangGraph, o nó interrompido roda de novo do começo ao retomar. Também testamos o restart de verdade: começar num processo Node, encerrar e retomar em outro.
+- **Nível 8:** os três passaram nos 3 briefings, em 1 a 3 ciclos. Quase todas as reprovações vieram do revisor LLM (as regras fixas passaram nos emails finais), por isso o número de ciclos varia entre frameworks com o mesmo modelo e temperatura 0. Com temperatura 0, a nova versão só muda porque o prompt leva o rascunho anterior e o feedback. "Refazer só os reprovados" é um `filter` no AI SDK e um `Send` por tom no LangGraph, mas não cabe no `.parallel()` do Mastra, que roda todos os ramos: cada passo precisa saber se deve pular.
+- **Nível 9:** os três rotearam certo em todos os casos, inclusive os que pedem dois agentes, e recusaram a pergunta fora de escopo sem chamar ninguém. Nos três, o uso de tokens do supervisor **não inclui** o dos subagentes: sem somar à mão (ou pelo `onDelegationComplete` no Mastra), o custo sai subestimado. O Mastra passa a conversa inteira do supervisor para cada especialista (1,5 a 2× mais tokens de entrada).
+- **Nível 10, 100 execuções simultâneas com 10% de falhas no modelo e na tool:** os três acertaram 100 de 100, sem nenhuma duplicata do efeito colateral. Dois achados de configuração:
+  - **LangChain:** não repete um 429 que chega sem `Retry-After`; ele trata como falta de capacidade e desiste. Com o simulado sem esse header, 18 de 100 caíram. Com o header (como os provedores mandam), passou.
+  - **Mastra:** o `maxRetries` do Agent é 0 por padrão. Com 30% de falhas, 5 de 30 caíram sem configurar.
+- **Cold start** (importar o framework num processo Node novo): AI SDK ≈85 ms e 90 MB, Mastra ≈240 ms e 180 MB, LangChain ≈440 ms e 195 MB.
+- **Traces:** os três chegam ao Langfuse, cada um com a sua cara: o AI SDK pelo `@ai-sdk/otel` (agente, passos, gerações), o Mastra pelo exporter próprio (passos do agente e processors) e o LangChain pelo `CallbackHandler` (grafo, middlewares, tools). O Langfuse v4 local não tem mais a API de leitura `/api/public/traces`: para conferir por script, use `/api/public/v2/observations`.
+- **Limite do Go:** com vários testes em paralelo, o Go responde "Rate limit exceeded" e as chamadas levam 40 a 100 s (os frameworks repetem sozinhos). Não compare p95 de rodadas assim.
+- **Crédito do OpenRouter:** sem `max_tokens`, o OpenRouter reserva crédito para o máximo do modelo a cada pedido em andamento, e com pouco saldo os pedidos paralelos falham.
+
+**Custo:** com o GPT-OSS 120B, uma rodada do nível 2 com 50 exemplos nos três sai por cerca de US$ 0,008. O nível 3 com 6 perguntas sai por cerca de US$ 0,006. O nível 10 com o simulado não custa nada.
+
 ## Modelos de decisão (`/decisoes`)
 
 ![Decisões: Laya e Kev decidem 24 mensagens em poucos segundos enquanto o LLM leva mais de 40 s para 6; depois o placar e as probabilidades de cada motor numa mensagem](docs/clips/decisoes.gif)
@@ -271,7 +375,7 @@ Modelos free têm limite de requisições e saem do ar com frequência. Rode o s
 
 ### Fallback entre modelos grátis
 
-Quando o modelo escolhido no header falha, o chat não quebra: o pedido vai para o OpenRouter com `models: [escolhido, reserva 1, reserva 2]`, e o próprio OpenRouter tenta o próximo da lista no mesmo pedido. O fallback acontece quando o modelo dá limite de uso (429), está fora do ar, o contexto não cabe ou a moderação barra. Quando outro modelo responde, a mensagem mostra em laranja quem respondeu, nos dois chats e no sandbox de `/prompts`. Na `/observabilidade`, cada passo já grava o modelo que respondeu de fato.
+Quando o modelo escolhido na barra lateral falha, o chat não quebra: o pedido vai para o OpenRouter com `models: [escolhido, reserva 1, reserva 2]`, e o próprio OpenRouter tenta o próximo da lista no mesmo pedido. O fallback acontece quando o modelo dá limite de uso (429), está fora do ar, o contexto não cabe ou a moderação barra. Quando outro modelo responde, a mensagem mostra em laranja quem respondeu, nos dois chats e no sandbox de `/prompts`. Na `/observabilidade`, cada passo já grava o modelo que respondeu de fato.
 
 - **Reservas:** só modelos `:free`, na ordem de `FALLBACK_ORDER` em `src/core/fallback.ts` (Nemotron 3.5 Super VL, ERNIE 5.5 Flash, Nemotron 3 Ultra, Gemma 4 31B). Cair de um grátis para um pago seria cobrado no preço do pago.
 - **Dois limites da API**, medidos em 01/12/2026: a lista aceita no máximo 3 modelos, e um id que não existe derruba o pedido inteiro com 400. Por isso a lista é conferida contra o catálogo público (`GET /api/v1/models`, guardado por 1 h) antes de ir. Se o modelo escolhido saiu do catálogo, o pedido já começa no primeiro reserva válido.
@@ -283,7 +387,7 @@ Quando o modelo escolhido no header falha, o chat não quebra: o pedido vai para
 - A IA usa o usuário `ai_reader` (readonly, só `SELECT` em `escola.*`, timeout de 20 s). Um `DROP` gerado pelo modelo é recusado pelo próprio ClickHouse.
 - `runSelect` ainda filtra: só aceita um único `SELECT`/`WITH`.
 - O painel do ui-sdk não aceita SQL: só opções de listas fechadas.
-- A ponte do ui-sdk só permite `setValue`/`setChecked`/`toggle`; o header e o chat ficam fora do alcance do agente (`data-agent-hidden`).
+- A ponte do ui-sdk só permite `setValue`/`setChecked`/`toggle`; a barra lateral e o chat ficam fora do alcance do agente (`data-agent-hidden`).
 
 ## Mantendo este README
 
